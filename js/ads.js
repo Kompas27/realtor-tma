@@ -493,12 +493,15 @@ window.AdsScreen = (() => {
                 <span class="text-xs tabular" id="ad-char-count">${generatedText.length} симв.</span>
               </div>
               <textarea class="ai-textarea" id="ad-result-text">${escapeHtml(generatedText)}</textarea>
-              <div class="flex-row mt-12">
+              <div class="flex-row mt-12" style="flex-wrap:wrap">
                 <button class="btn btn-primary btn-sm" style="flex:1" id="btn-copy-ad">
                   ${window.Icons.copy(15)} Копировать
                 </button>
                 <button class="btn btn-secondary btn-sm" style="flex:1" id="btn-share-ad">
-                  ${window.Icons.send(15)} В Telegram
+                  ${window.Icons.send(15)} В ТГ
+                </button>
+                <button class="btn btn-secondary btn-sm" style="flex:1;color:var(--accent);border-color:rgba(99,102,241,0.35)" id="btn-share-ad-max">
+                  ${window.Icons.message(15)} В MAX
                 </button>
                 <button class="btn btn-secondary btn-sm" id="btn-regen-ad" title="Сгенерировать другой вариант">
                   ${window.Icons.refresh(15)}
@@ -585,6 +588,14 @@ window.AdsScreen = (() => {
     const shareBtn = container.querySelector('#btn-share-ad');
     if (shareBtn) {
       shareBtn.addEventListener('click', () => window.TG.shareText(generatedText));
+    }
+
+    const shareMaxBtn = container.querySelector('#btn-share-ad-max');
+    if (shareMaxBtn) {
+      shareMaxBtn.addEventListener('click', () => {
+        window.TG.shareToMax(generatedText);
+        window.App.toast('Текст скопирован и открывается MAX', 'success');
+      });
     }
   };
 

@@ -144,9 +144,12 @@ window.ChecklistsScreen = (() => {
         <div class="progress-track">
           <div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div>
         </div>
-        <div class="flex-row mt-12">
+        <div class="flex-row mt-12" style="flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" style="flex:1" id="chk-share-missing">
-            ${window.Icons.send(14)} ${remaining.length ? `Отправить недостающее (${remaining.length})` : 'Отправить отчёт: всё готово'}
+            ${window.Icons.send(14)} ${remaining.length ? `В ТГ (${remaining.length})` : 'В ТГ: готово'}
+          </button>
+          <button class="btn btn-secondary btn-sm" style="color:var(--accent);border-color:rgba(99,102,241,0.35)" id="chk-share-max">
+            ${window.Icons.message(14)} В MAX
           </button>
           <button class="btn btn-secondary btn-sm" id="chk-copy-missing" title="Скопировать список">
             ${window.Icons.copy(14)}
@@ -346,6 +349,17 @@ window.ChecklistsScreen = (() => {
       shareMissing.addEventListener('click', () => {
         const chk = window.App.getState().checklists.find((c) => c.id === openedChecklistId);
         if (chk) window.TG.shareText(buildShareMessage(chk));
+      });
+    }
+
+    const shareMax = container.querySelector('#chk-share-max');
+    if (shareMax) {
+      shareMax.addEventListener('click', () => {
+        const chk = window.App.getState().checklists.find((c) => c.id === openedChecklistId);
+        if (chk) {
+          window.TG.shareToMax(buildShareMessage(chk));
+          window.App.toast('Список скопирован и открывается MAX', 'success');
+        }
       });
     }
 

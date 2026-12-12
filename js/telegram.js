@@ -172,6 +172,14 @@ window.TG = (() => {
     return ok;
   };
 
+  const shareToMax = async (text) => {
+    haptic('light');
+    await copyText(text);
+    const maxShareUrl = `https://max.ru/:share?text=${encodeURIComponent(text)}`;
+    openExternal(maxShareUrl);
+    return true;
+  };
+
   return {
     init,
     applyChromeColors,
@@ -186,6 +194,7 @@ window.TG = (() => {
     cloudRemoveMany,
     openExternal,
     shareText,
+    shareToMax,
     copyText,
   };
 })();

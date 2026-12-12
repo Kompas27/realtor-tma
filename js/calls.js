@@ -222,6 +222,7 @@ window.CallsScreen = (() => {
       name: '',
       phone: '',
       telegram: '',
+      maxLink: '',
       role: 'buyer',
       segment: 'secondary',
       status: 'new',
@@ -248,6 +249,10 @@ window.CallsScreen = (() => {
             <label class="form-label">Telegram (@ник)</label>
             <input class="form-input" name="telegram" placeholder="@username" value="${escapeHtml(c.telegram)}" />
           </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">MAX (ссылка на профиль/чат — необязательно)</label>
+          <input class="form-input" name="maxLink" placeholder="https://max.ru/u/..." value="${escapeHtml(c.maxLink || '')}" />
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -310,6 +315,7 @@ window.CallsScreen = (() => {
             name: String(fd.get('name') || '').trim(),
             phone: String(fd.get('phone') || '').trim(),
             telegram: String(fd.get('telegram') || '').trim().replace(/^@/, ''),
+            maxLink: String(fd.get('maxLink') || '').trim(),
             segment: String(fd.get('segment')),
             role: String(fd.get('role')),
             status: String(fd.get('status')),
@@ -540,6 +546,11 @@ window.CallsScreen = (() => {
             : ''
         }
         ${
+          c.maxLink || waDigits.length >= 10
+            ? `<button class="btn btn-secondary btn-sm" style="flex:1;border-color:rgba(99,102,241,0.35);color:var(--accent)" id="det-max">${window.Icons.message(15)} MAX</button>`
+            : ''
+        }
+        ${
           waDigits.length >= 10
             ? `<button class="btn btn-secondary btn-sm" style="flex:1" id="det-wa">${window.Icons.message(15)} WhatsApp</button>`
             : ''
@@ -579,6 +590,25 @@ window.CallsScreen = (() => {
       (root) => {
         const icsBtn = root.querySelector('#det-ics');
         if (icsBtn) icsBtn.addEventListener('click', () => downloadICS(c));
+        const maxBtn = root.querySelector('#det-max');
+        if (maxBtn) {
+          maxBtn.addEventListener('click', async () => {
+            window.TG.haptic('light');
+            const rawMax = String(c.maxLink || '').trim();
+            if (rawMax) {
+              const url = rawMax.startsWith('http://') || rawMax.startsWith('https://')
+                ? rawMax
+                : `https://max.ru/${rawMax.replace(/^\/+/, '').replace(/^@/, '')}`;
+              window.TG.openExternal(url);
+            } else {
+              if (c.phone) {
+                await window.TG.copyText(cleanPhone(c.phone));
+                window.App.toast('Номер скопирован — вставьте в поиск MAX', 'success');
+              }
+              window.TG.openExternal('https://max.ru/');
+            }
+          });
+        }
         const waBtn = root.querySelector('#det-wa');
         if (waBtn) waBtn.addEventListener('click', () => window.TG.openExternal(`https://wa.me/${waDigits}`));
         const tgBtn = root.querySelector('#det-tg');
