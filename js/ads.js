@@ -101,9 +101,11 @@ window.AdsScreen = (() => {
     variantSeed++;
     const loc = form.location.trim();
     const priceStr = form.price.trim();
-    const areaStr = form.area.trim() ? `${form.area.trim()} м²` : '';
-    const floorStr = form.floor.trim() ? `${form.floor.trim()} этаж` : '';
-    const landStr = form.landArea.trim() ? `участок ${form.landArea.trim()} сот.` : '';
+    const areaVal = form.area.trim();
+    const areaStr = areaVal ? `${areaVal} м²` : '';
+    const landVal = form.landArea.trim();
+    const landStr = landVal ? `${landVal} сот.` : '';
+    const floorVal = form.floor.trim();
     const isRent = form.segment === 'rent';
     const actionWord = isRent ? 'Сдаётся' : 'Продаётся';
 
@@ -111,112 +113,92 @@ window.AdsScreen = (() => {
       secondary: `${form.rooms.toLowerCase()} квартира`,
       newbuild: `${form.rooms.toLowerCase()} квартира в новостройке`,
       rent: `${form.rooms.toLowerCase()} квартира`,
-      country: areaStr ? `дом ${areaStr}` : 'загородный дом',
-      commercial: `коммерческое помещение${areaStr ? ' ' + areaStr : ''}`,
+      country: areaStr ? `дом ${areaStr}` : 'дом',
+      commercial: areaStr ? `помещение ${areaStr}` : 'коммерческое помещение',
     };
-    const subject = subjectMap[form.segment] || 'объект недвижимости';
-    const hasAreaInTitle = form.segment === 'country' || form.segment === 'commercial';
+    const subject = subjectMap[form.segment] || 'объект';
+    const hasAreaInSubject = form.segment === 'country' || form.segment === 'commercial';
 
-    const titleParts = [
-      `${actionWord} ${subject}${areaStr && !hasAreaInTitle ? `, ${areaStr}` : ''}`,
-      loc ? loc : '',
+    const headParts = [
+      `${actionWord} ${subject}${areaStr && !hasAreaInSubject ? `, ${areaStr}` : ''}`,
+      landStr ? `участок ${landStr}` : '',
+      floorVal ? `${floorVal} этаж` : '',
+      loc || '',
     ].filter(Boolean);
-    const headline = titleParts.join(', ') + '.';
+    const headline = headParts.join(', ') + '.';
 
     const facts = [
-      areaStr && !hasAreaInTitle ? `Площадь: ${areaStr}` : '',
-      landStr ? `Земельный участок: ${form.landArea.trim()} сот.` : '',
-      floorStr ? `Этаж: ${form.floor.trim()}` : '',
+      areaStr ? `Площадь: ${areaStr}` : '',
+      landStr ? `Участок: ${landStr}` : '',
+      floorVal ? `Этаж: ${floorVal}` : '',
       form.segment !== 'commercial' && form.renovation ? `Состояние: ${form.renovation.toLowerCase()}` : '',
-      loc ? `Расположение: ${loc}` : '',
+      loc ? `Адрес / район: ${loc}` : '',
       priceStr ? `Цена: ${priceStr}` : '',
     ].filter(Boolean);
 
-    const feats = form.features.length ? form.features : [];
+    const feats = form.features.length ? [...form.features] : [];
     const extraLine = form.extra.trim();
 
     if (form.tone === 'short') {
       return [
         headline,
-        [areaStr && !hasAreaInTitle ? areaStr : '', landStr, floorStr, form.segment !== 'commercial' ? form.renovation : '']
-          .filter(Boolean)
-          .join(', ') + '.',
-        feats.length ? feats.slice(0, 4).join(', ') + '.' : '',
+        form.segment !== 'commercial' && form.renovation ? `${form.renovation}.` : '',
+        feats.length ? `${feats.join(', ')}.` : '',
         extraLine || '',
-        priceStr ? `Цена: ${priceStr}.` : '',
-        'Показ по договорённости, звоните или пишите.',
+        priceStr ? `Цена — ${priceStr}.` : '',
       ]
-        .filter((s) => s && s !== '.')
+        .filter(Boolean)
         .join('\n');
     }
 
     if (form.tone === 'telegram') {
       return [
         headline,
-        '',
-        ...facts.map((f) => `— ${f}`),
-        feats.length ? '' : '',
-        feats.length ? `Плюсы: ${feats.join(', ').toLowerCase()}.` : '',
         extraLine ? `\n${extraLine}` : '',
-        '',
-        isRent
-          ? 'Квартира готова к просмотру. Напишите или позвоните, чтобы договориться о времени.'
-          : 'Документы готовы к сделке. Напишите или позвоните — расскажу подробности и организую просмотр.',
-      ]
-        .filter((line, i, arr) => !(line === '' && (i === 0 || arr[i - 1] === '')))
-        .join('\n');
-    }
-
-    if (form.tone === 'premium') {
-      const intro = isRent
-        ? `Предлагается в аренду ${subject}${areaStr && !hasAreaInTitle ? ` площадью ${areaStr}` : ''}${loc ? ` (${loc})` : ''}.`
-        : `В продаже ${subject}${areaStr && !hasAreaInTitle ? ` площадью ${areaStr}` : ''}${loc ? ` (${loc})` : ''}.`;
-
-      return [
-        intro,
-        '',
-        facts.length ? facts.join('\n') : '',
-        feats.length ? `\nОсновные преимущества:\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
-        extraLine ? `\n${extraLine}` : '',
-        '',
-        'Полное сопровождение сделки. Свяжитесь по телефону или в сообщениях для согласования просмотра.',
+        facts.length ? `\n${facts.map((f) => `— ${f}`).join('\n')}` : '',
+        feats.length ? `\n${feats.join(', ')}.` : '',
       ]
         .filter(Boolean)
         .join('\n');
     }
 
-    // Avito / Cian — живое, конкретное, продающее без воды и смайликов
-    const closings = [
-      'Документы в порядке, готовы к сделке. Звоните или пишите — отвечу на все вопросы и покажу в удобное время.',
-      'Оперативный показ по договорённости. Если остались вопросы — звоните или пишите в чат, всё подробно расскажу.',
-    ];
+    if (form.tone === 'premium') {
+      const lead = [
+        `${isRent ? 'В аренду' : 'В продаже'} ${subject}${areaStr && !hasAreaInSubject ? ` (${areaStr})` : ''}${loc ? `, ${loc}` : ''}.`,
+        form.segment !== 'commercial' && form.renovation ? `${form.renovation}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
+      return [
+        lead,
+        extraLine ? `\n${extraLine}` : '',
+        facts.length ? `\n${facts.join('\n')}` : '',
+        feats.length ? `\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    // Avito / Cian — живое, конкретное объявление без риелторских шаблонов и смайликов
     return [
       headline,
-      '',
-      extraLine
-        ? extraLine
-        : isRent
-        ? 'Светлая и аккуратная квартира в спокойном районе, всё необходимое для комфортного проживания находится рядом.'
-        : 'Хорошая планировка, ухоженное состояние и удобное расположение — рядом магазины, остановки и вся нужная инфраструктура.',
-      '',
-      'Характеристики:',
-      ...facts.map((f) => `— ${f}`),
-      feats.length ? `\nПреимущества:\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
-      '',
-      closings[variantSeed % closings.length],
+      extraLine ? `\n${extraLine}` : '',
+      facts.length ? `\n${facts.map((f) => `— ${f}`).join('\n')}` : '',
+      feats.length ? `\nИз важного:\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
+      '\nЗвоните.',
     ]
-      .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+      .filter(Boolean)
       .join('\n');
   };
 
   const generateWithAI = async (settings) => {
     const segLabel = window.AppData.getSegment(form.segment).label;
     const toneDesc = {
-      avito: 'понятное, конкретное и продающее объявление для Авито/Циан',
-      telegram: 'лаконичный пост для чатов и клиентов без лишней воды',
-      premium: 'спокойное деловое объявление',
-      short: 'короткий анонс на 5–6 строк с главными фактами',
+      avito: 'живое, понятное и продающее объявление для Авито/Циан от обычного человека',
+      telegram: 'короткий живой текст для чата без лишней воды',
+      premium: 'спокойное лаконичное объявление по делу',
+      short: 'максимально короткий текст на 3–5 строк только с главными фактами',
     }[form.tone];
 
     const prompt = [
@@ -228,16 +210,17 @@ window.AdsScreen = (() => {
       form.floor ? `Этаж: ${form.floor}.` : '',
       form.location ? `Район / адрес / ЖК: ${form.location}.` : '',
       form.price ? `Цена: ${form.price}.` : '',
-      form.renovation && form.segment !== 'commercial' ? `Состояние/ремонт: ${form.renovation}.` : '',
+      form.renovation && form.segment !== 'commercial' ? `Состояние: ${form.renovation}.` : '',
       form.features.length ? `Факты и плюсы: ${form.features.join(', ')}.` : '',
-      form.extra ? `Детали от риелтора: ${form.extra}.` : '',
+      form.extra ? `Дополнительные детали: ${form.extra}.` : '',
       '',
       'Жёсткие правила:',
-      '1. НИКАКИХ смайликов и эмодзи вообще.',
-      '2. НИКАКИХ шаблонных ИИ-фраз и пафоса ("уникальное предложение", "заезжай и живи", "идеально для жизни и инвестиций", "квартира мечты", "редкое сочетание", "не упустите шанс").',
-      '3. Не упоминай метро — в городе нет метро.',
-      '4. Не выдумывай факты, которых нет выше. Пиши простым, грамотным человеческим языком, чтобы объявление вызывало доверие и желание позвонить.',
-      '5. Выдай только готовый текст объявления, без вступлений и пояснений.',
+      '1. НИКАКИХ смайликов и эмодзи.',
+      '2. Текст НЕ должен выдавать шаблонного риелтора или нейросеть. Запрещены фразы: "организую просмотр", "показ по договорённости", "оперативный показ", "полное сопровождение сделки", "уточняются по запросу", "уникальное предложение", "заезжай и живи", "идеально для жизни и инвестиций", "квартира мечты", "не упустите шанс", "редкое сочетание".',
+      '3. Если какая-то характеристика не указана выше (например, цена, этаж, адрес или площадь) — вообще не упоминай её и не пиши "по запросу". Описывай только реально переданные данные.',
+      '4. Не упоминай метро — в городе нет метро.',
+      '5. В конце не пиши длинных призывов — либо закончи сразу на фактах, либо максимум одно слово "Звоните."',
+      '6. Выдай только готовый текст объявления без вступлений и пояснений.',
     ]
       .filter(Boolean)
       .join('\n');
@@ -267,7 +250,7 @@ window.AdsScreen = (() => {
           {
             role: 'system',
             content:
-              'Ты опытный российский риелтор. Пишешь живые, честные, продающие объявления без смайликов, без рекламного пафоса и без ИИ-штампов.',
+              'Ты пишешь живые, естественные объявления о недвижимости на русском языке. Без смайликов, без риелторских клише, без ИИ-воды и без упоминания неуказанных параметров.',
           },
           { role: 'user', content: prompt },
         ],
