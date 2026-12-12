@@ -182,14 +182,61 @@ window.TG = (() => {
     return cleaned.startsWith('+') ? cleaned : '+' + digits;
   };
 
-  const dialPhone = async (rawPhone) => {
+  const getAppBaseUrl = () => {
+    try {
+      return new URL('./', window.location.href).href;
+    } catch (_) {
+      return '';
+    }
+  };
+
+  const dialPhone = (rawPhone, contactName = '') => {
     const phone = normalizePhoneForDial(rawPhone);
     if (!phone) return false;
     haptic('medium');
-    await copyText(phone);
-    // Direct window.location.href bypasses Telegram WebApp.openLink restrictions on tel: scheme
+    const wa = getWebApp();
+    const base = getAppBaseUrl();
+    const isHttp = base.startsWith('http://') || base.startsWith('https://');
+
+    // Inside Telegram Mini App (especially iPhone WKWebView), tel: is blocked in-app.
+    // Opening our HTTPS call.html via wa.openLink hands off to Safari, which opens native iPhone Dialer immediately.
+    if (wa && isInsideTelegram() && isHttp) {
+      const url = `${base}call.html?p=${encodeURIComponent(phone)}&n=${encodeURIComponent(contactName || '')}`;
+      try {
+        wa.openLink(url);
+        return phone;
+      } catch (_) {}
+    }
+
+    // Outside Telegram / fallback: synchronous user-gesture tel: navigation
     window.location.href = `tel:${phone}`;
     return phone;
+  };
+
+  const openCalendarHelper = ({ title, date, time, description }) => {
+    haptic('light');
+    const wa = getWebApp();
+    const base = getAppBaseUrl();
+    const isHttp = base.startsWith('http://') || base.startsWith('https://');
+    const params = new URLSearchParams({
+      t: title || 'Прозвон клиента',
+      d: date || '',
+      tm: time || '10:00',
+      desc: description || '',
+    });
+
+    if (isHttp) {
+      const url = `${base}cal.html?${params.toString()}`;
+      if (wa && isInsideTelegram()) {
+        try {
+          wa.openLink(url);
+          return true;
+        } catch (_) {}
+      }
+      window.open(url, '_blank', 'noopener');
+      return true;
+    }
+    return false;
   };
 
   const openMaxApp = async (rawPhone) => {
@@ -237,6 +284,7 @@ window.TG = (() => {
     openExternal,
     normalizePhoneForDial,
     dialPhone,
+    openCalendarHelper,
     openMaxApp,
     shareText,
     shareToMax,

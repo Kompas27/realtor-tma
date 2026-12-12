@@ -7,7 +7,7 @@ window.AdsScreen = (() => {
     floor: '',
     location: '',
     price: '',
-    renovation: 'Евроремонт',
+    renovation: 'Хороший ремонт',
     extra: '',
     tone: 'avito', // avito | telegram | premium | short
     features: ['Один собственник', 'Без обременений', 'Подходит под ипотеку'],
@@ -27,22 +27,22 @@ window.AdsScreen = (() => {
       'Свежий ремонт',
       'Мебель и техника остаются',
       'Балкон / лоджия',
-      'Рядом метро',
-      'Школа и сад во дворе',
-      'Закрытый двор',
-      'Быстрый выход на сделку',
+      'Тихий двор',
+      'Школа и сад рядом',
+      'Остановка рядом',
+      'Парковка во дворе',
       'Торг уместен',
     ],
     newbuild: [
-      'Ключи скоро',
+      'Сдача скоро',
       'Семейная ипотека',
       'Переуступка от физлица',
       'Отделка White Box',
       'Чистовая отделка',
-      'Закрытая территория',
+      'Закрытый двор',
       'Подземный паркинг',
       'Видовой этаж',
-      'Рядом метро',
+      'Развитый район',
       'Эскроу-счёт',
     ],
     rent: [
@@ -53,13 +53,13 @@ window.AdsScreen = (() => {
       'Кондиционер',
       'Посудомойка',
       'Можно с детьми',
-      'Можно с питомцами',
-      'Рядом метро',
+      'Можно с животными',
+      'Остановка рядом',
       'Готова к заселению',
     ],
     country: [
       'ИЖС / прописка',
-      'Магистральный газ',
+      'Газ заведён',
       'Скважина и септик',
       'Электричество 15 кВт',
       'Круглогодичный подъезд',
@@ -74,9 +74,9 @@ window.AdsScreen = (() => {
       'Высокий пешеходный трафик',
       'Отдельный вход',
       'Витринные окна',
-      'Выделенная мощность 30+ кВт',
+      'Мощность 30+ кВт',
       'Мокрая точка и вентиляция',
-      'С арендатором (ГАБ)',
+      'С арендатором',
       'Свободного назначения',
       'Парковка у входа',
       'Прямая продажа',
@@ -85,142 +85,159 @@ window.AdsScreen = (() => {
 
   const TONES = [
     { id: 'avito', label: 'Авито / Циан' },
-    { id: 'telegram', label: 'Telegram-чат' },
-    { id: 'premium', label: 'Премиум' },
+    { id: 'telegram', label: 'Для чатов' },
+    { id: 'premium', label: 'Деловой' },
     { id: 'short', label: 'Короткое' },
   ];
 
+  const stripEmojis = (txt) =>
+    String(txt || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
   const buildLocalAd = () => {
     variantSeed++;
-    const segObj = window.AppData.getSegment(form.segment);
-    const loc = form.location.trim() || 'удобном районе с развитой инфраструктурой';
-    const priceStr = form.price.trim() ? `${form.price.trim()}` : 'по запросу';
+    const loc = form.location.trim();
+    const priceStr = form.price.trim();
     const areaStr = form.area.trim() ? `${form.area.trim()} м²` : '';
-    const floorStr = form.floor.trim() ? `этаж ${form.floor.trim()}` : '';
+    const floorStr = form.floor.trim() ? `${form.floor.trim()} этаж` : '';
     const landStr = form.landArea.trim() ? `участок ${form.landArea.trim()} сот.` : '';
     const isRent = form.segment === 'rent';
     const actionWord = isRent ? 'Сдаётся' : 'Продаётся';
 
     const subjectMap = {
-      secondary: `${form.rooms} квартира`,
-      newbuild: `${form.rooms} квартира в новостройке`,
-      rent: `${form.rooms} квартира`,
-      country: form.area.trim() ? `дом ${areaStr}` : 'загородный объект',
+      secondary: `${form.rooms.toLowerCase()} квартира`,
+      newbuild: `${form.rooms.toLowerCase()} квартира в новостройке`,
+      rent: `${form.rooms.toLowerCase()} квартира`,
+      country: areaStr ? `дом ${areaStr}` : 'загородный дом',
       commercial: `коммерческое помещение${areaStr ? ' ' + areaStr : ''}`,
     };
     const subject = subjectMap[form.segment] || 'объект недвижимости';
+    const hasAreaInTitle = form.segment === 'country' || form.segment === 'commercial';
 
-    const paramsLine = [areaStr, landStr, floorStr, form.segment !== 'commercial' ? form.renovation : '']
-      .filter(Boolean)
-      .join(' • ');
+    const titleParts = [
+      `${actionWord} ${subject}${areaStr && !hasAreaInTitle ? `, ${areaStr}` : ''}`,
+      loc ? loc : '',
+    ].filter(Boolean);
+    const headline = titleParts.join(', ') + '.';
 
-    const feats = form.features.length ? form.features : ['Юридически проверенный объект', 'Оперативный показ'];
+    const facts = [
+      areaStr && !hasAreaInTitle ? `Площадь: ${areaStr}` : '',
+      landStr ? `Земельный участок: ${form.landArea.trim()} сот.` : '',
+      floorStr ? `Этаж: ${form.floor.trim()}` : '',
+      form.segment !== 'commercial' && form.renovation ? `Состояние: ${form.renovation.toLowerCase()}` : '',
+      loc ? `Расположение: ${loc}` : '',
+      priceStr ? `Цена: ${priceStr}` : '',
+    ].filter(Boolean);
+
+    const feats = form.features.length ? form.features : [];
     const extraLine = form.extra.trim();
 
     if (form.tone === 'short') {
       return [
-        `🔥 ${actionWord} ${subject}${areaStr && form.segment !== 'country' && form.segment !== 'commercial' ? `, ${areaStr}` : ''} — ${loc}`,
-        paramsLine ? `📐 ${paramsLine}` : '',
-        `✅ ${feats.slice(0, 4).join(', ')}`,
-        extraLine ? `💡 ${extraLine}` : '',
-        `💰 Цена: ${priceStr}`,
-        `📞 Показ в удобное время — пишите или звоните!`,
+        headline,
+        [areaStr && !hasAreaInTitle ? areaStr : '', landStr, floorStr, form.segment !== 'commercial' ? form.renovation : '']
+          .filter(Boolean)
+          .join(', ') + '.',
+        feats.length ? feats.slice(0, 4).join(', ') + '.' : '',
+        extraLine || '',
+        priceStr ? `Цена: ${priceStr}.` : '',
+        'Показ по договорённости, звоните или пишите.',
       ]
-        .filter(Boolean)
+        .filter((s) => s && s !== '.')
         .join('\n');
     }
 
     if (form.tone === 'telegram') {
       return [
-        `✨ **${actionWord.toUpperCase()}: ${subject.toUpperCase()}**`,
-        `📍 ${loc}`,
+        headline,
         '',
-        paramsLine ? `🔹 Характеристики: ${paramsLine}` : '',
-        `💰 Стоимость: ${priceStr}`,
+        ...facts.map((f) => `— ${f}`),
+        feats.length ? '' : '',
+        feats.length ? `Плюсы: ${feats.join(', ').toLowerCase()}.` : '',
+        extraLine ? `\n${extraLine}` : '',
         '',
-        'Что важно знать:',
-        ...feats.map((f) => `• ${f}`),
-        extraLine ? `\n📝 ${extraLine}` : '',
-        '',
-        '📲 Готов ответить на вопросы и организовать показ сегодня. Напишите в личные сообщения!',
+        isRent
+          ? 'Квартира готова к просмотру. Напишите или позвоните, чтобы договориться о времени.'
+          : 'Документы готовы к сделке. Напишите или позвоните — расскажу подробности и организую просмотр.',
       ]
-        .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+        .filter((line, i, arr) => !(line === '' && (i === 0 || arr[i - 1] === '')))
         .join('\n');
     }
 
     if (form.tone === 'premium') {
-      const openers = [
-        `Предлагается к ${isRent ? 'аренде' : 'приобретению'} ${subject} в локации: ${loc}.`,
-        `В продаже ликвидный объект (${segObj.label.toLowerCase()}): ${subject}, ${loc}.`,
-      ];
+      const intro = isRent
+        ? `Предлагается в аренду ${subject}${areaStr && !hasAreaInTitle ? ` площадью ${areaStr}` : ''}${loc ? ` (${loc})` : ''}.`
+        : `В продаже ${subject}${areaStr && !hasAreaInTitle ? ` площадью ${areaStr}` : ''}${loc ? ` (${loc})` : ''}.`;
+
       return [
-        openers[variantSeed % openers.length],
+        intro,
         '',
-        `Основные параметры: ${paramsLine || 'уточняются при обращении'}.`,
-        `Стоимость: ${priceStr}.`,
+        facts.length ? facts.join('\n') : '',
+        feats.length ? `\nОсновные преимущества:\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
+        extraLine ? `\n${extraLine}` : '',
         '',
-        'Ключевые преимущества объекта:',
-        ...feats.map((f) => `— ${f}`),
-        extraLine ? `\nДополнительно: ${extraLine}.` : '',
-        '',
-        'Документы подготовлены, сопровождение сделки на каждом этапе. Свяжитесь для согласования приватного показа.',
+        'Полное сопровождение сделки. Свяжитесь по телефону или в сообщениях для согласования просмотра.',
       ]
         .filter(Boolean)
         .join('\n');
     }
 
-    // Avito / Cian structured selling copy
-    const hooks = [
-      `Отличный вариант без лишних вложений — заезжай и живи!`,
-      `Редкое сочетание локации, планировки и чистоты документов.`,
-      `Продуманное предложение на рынке — идеально для жизни или инвестиций.`,
+    // Avito / Cian — живое, конкретное, продающее без воды и смайликов
+    const closings = [
+      'Документы в порядке, готовы к сделке. Звоните или пишите — отвечу на все вопросы и покажу в удобное время.',
+      'Оперативный показ по договорённости. Если остались вопросы — звоните или пишите в чат, всё подробно расскажу.',
     ];
 
     return [
-      `🏠 ${actionWord} ${subject}${areaStr && form.segment !== 'country' && form.segment !== 'commercial' ? ` ${areaStr}` : ''} | ${loc}`,
+      headline,
       '',
-      hooks[variantSeed % hooks.length],
+      extraLine
+        ? extraLine
+        : isRent
+        ? 'Светлая и аккуратная квартира в спокойном районе, всё необходимое для комфортного проживания находится рядом.'
+        : 'Хорошая планировка, ухоженное состояние и удобное расположение — рядом магазины, остановки и вся нужная инфраструктура.',
       '',
-      '📋 ХАРАКТЕРИСТИКИ:',
-      paramsLine ? `• ${paramsLine}` : `• Сегмент: ${segObj.label}`,
-      `• Цена: ${priceStr}`,
+      'Характеристики:',
+      ...facts.map((f) => `— ${f}`),
+      feats.length ? `\nПреимущества:\n${feats.map((f) => `— ${f}`).join('\n')}` : '',
       '',
-      '⭐ ПРЕИМУЩЕСТВА:',
-      ...feats.map((f) => `✓ ${f}`),
-      extraLine ? `\n📌 ДОПОЛНИТЕЛЬНО:\n${extraLine}` : '',
-      '',
-      '🔑 УСЛОВИЯ И ПОКАЗ:',
-      '• Оперативный показ в удобное для вас время',
-      '• Полное юридическое сопровождение и безопасность расчётов',
-      '',
-      '📞 Звоните или пишите в чат — отвечу на все вопросы и пришлю дополнительные фото!',
+      closings[variantSeed % closings.length],
     ]
-      .filter(Boolean)
+      .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
       .join('\n');
   };
 
   const generateWithAI = async (settings) => {
     const segLabel = window.AppData.getSegment(form.segment).label;
     const toneDesc = {
-      avito: 'структурированное продающее объявление для Авито и Циан с цепляющим заголовком, блоками и аккуратными эмодзи',
-      telegram: 'живой и компактный пост для Telegram-канала или клиентского чата с эмодзи',
-      premium: 'деловой, статусный, спокойный текст без восклицательных штампов и лишних эмодзи',
-      short: 'короткий лаконичный анонс на 5–6 строк для мессенджеров и сторис',
+      avito: 'понятное, конкретное и продающее объявление для Авито/Циан',
+      telegram: 'лаконичный пост для чатов и клиентов без лишней воды',
+      premium: 'спокойное деловое объявление',
+      short: 'короткий анонс на 5–6 строк с главными фактами',
     }[form.tone];
 
     const prompt = [
-      `Напиши ${toneDesc} на русском языке для объекта недвижимости.`,
+      `Напиши ${toneDesc} на русском языке.`,
       `Сегмент: ${segLabel}.`,
       form.segment !== 'country' && form.segment !== 'commercial' ? `Комнатность: ${form.rooms}.` : '',
       form.area ? `Площадь: ${form.area} м².` : '',
       form.landArea ? `Участок: ${form.landArea} соток.` : '',
       form.floor ? `Этаж: ${form.floor}.` : '',
-      form.location ? `Локация / адрес / метро: ${form.location}.` : '',
+      form.location ? `Район / адрес / ЖК: ${form.location}.` : '',
       form.price ? `Цена: ${form.price}.` : '',
       form.renovation && form.segment !== 'commercial' ? `Состояние/ремонт: ${form.renovation}.` : '',
-      form.features.length ? `Ключевые плюсы: ${form.features.join(', ')}.` : '',
-      form.extra ? `Дополнительные детали от риелтора: ${form.extra}.` : '',
-      'Не выдумывай факты, которых нет в исходных данных. Выдай только готовый текст объявления без вступлений и комментариев.',
+      form.features.length ? `Факты и плюсы: ${form.features.join(', ')}.` : '',
+      form.extra ? `Детали от риелтора: ${form.extra}.` : '',
+      '',
+      'Жёсткие правила:',
+      '1. НИКАКИХ смайликов и эмодзи вообще.',
+      '2. НИКАКИХ шаблонных ИИ-фраз и пафоса ("уникальное предложение", "заезжай и живи", "идеально для жизни и инвестиций", "квартира мечты", "редкое сочетание", "не упустите шанс").',
+      '3. Не упоминай метро — в городе нет метро.',
+      '4. Не выдумывай факты, которых нет выше. Пиши простым, грамотным человеческим языком, чтобы объявление вызывало доверие и желание позвонить.',
+      '5. Выдай только готовый текст объявления, без вступлений и пояснений.',
     ]
       .filter(Boolean)
       .join('\n');
@@ -238,11 +255,12 @@ window.AdsScreen = (() => {
         messages: [
           {
             role: 'system',
-            content: 'Ты профессиональный копирайтер по недвижимости в России. Пишешь грамотно, живо, убедительно и без воды.',
+            content:
+              'Ты опытный российский риелтор. Пишешь живые, честные, продающие объявления без смайликов, без рекламного пафоса и без ИИ-штампов.',
           },
           { role: 'user', content: prompt },
         ],
-        temperature: 0.75,
+        temperature: 0.65,
         max_tokens: 900,
       }),
     });
@@ -254,7 +272,7 @@ window.AdsScreen = (() => {
     const data = await res.json();
     const rawContent = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     if (!rawContent) throw new Error('Пустой ответ модели');
-    return String(rawContent).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    return stripEmojis(String(rawContent).replace(/<think>[\s\S]*?<\/think>/gi, ''));
   };
 
   const runGenerate = async () => {
@@ -275,7 +293,7 @@ window.AdsScreen = (() => {
         generatedText = buildLocalAd();
         lastSource = 'template';
         window.TG.haptic('warning');
-        window.App.toast('ИИ недоступен — собран быстрый шаблон (' + err.message.slice(0, 42) + ')', 'error');
+        window.App.toast('ИИ недоступен — собран готовый текст (' + err.message.slice(0, 40) + ')', 'error');
       } finally {
         isGenerating = false;
       }
@@ -283,7 +301,7 @@ window.AdsScreen = (() => {
       generatedText = buildLocalAd();
       lastSource = 'template';
       window.TG.haptic('success');
-      window.App.toast('Готово! (шаблонный режим)', 'success');
+      window.App.toast('Объявление готово', 'success');
     }
 
     window.App.mutate((st) => {
@@ -324,7 +342,7 @@ window.AdsScreen = (() => {
             `
             )
             .join('')
-        : '<div class="text-muted" style="text-align:center;padding:24px 0">История пока пуста — сгенерируйте первое объявление</div>',
+        : '<div class="text-muted" style="text-align:center;padding:24px 0">История пока пуста — соберите первое объявление</div>',
       (root) => {
         root.querySelectorAll('[data-use-hist]').forEach((b) => {
           b.addEventListener('click', () => {
@@ -358,7 +376,7 @@ window.AdsScreen = (() => {
       <div class="screen-head">
         <div>
           <h1 class="screen-title">Объявления</h1>
-          <div class="screen-subtitle">Продающий текст за 15 секунд</div>
+          <div class="screen-subtitle">Живой продающий текст без воды</div>
         </div>
         <button class="btn btn-secondary btn-sm" id="btn-ads-history">
           ${window.Icons.history(15)} История ${histCount ? `(${histCount})` : ''}
@@ -366,11 +384,9 @@ window.AdsScreen = (() => {
       </div>
 
       <div class="card card-compact mb-12" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-        <div class="flex-row">
-          <span class="badge ${hasAIKey ? 'badge-emerald' : 'badge-amber'}">
-            ${window.Icons.sparkles(13)} ${hasAIKey ? 'Бесплатный ИИ подключён' : 'Режим быстрых шаблонов'}
-          </span>
-        </div>
+        <span class="badge ${hasAIKey ? 'badge-emerald' : 'badge-accent'}">
+          ${window.Icons.sparkles(13)} ${hasAIKey ? 'Бесплатный ИИ подключён' : 'Быстрый генератор'}
+        </span>
         <button class="btn btn-sm btn-secondary" id="btn-ads-ai-cfg">
           ${hasAIKey ? 'Модель' : 'Подключить ИИ'}
         </button>
@@ -400,9 +416,9 @@ window.AdsScreen = (() => {
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Ремонт</label>
+                <label class="form-label">Состояние</label>
                 <select class="form-select" id="ad-renovation">
-                  ${['Дизайнерский', 'Евроремонт', 'Косметический', 'White Box', 'Без отделки', 'Требует ремонта']
+                  ${['Дизайнерский ремонт', 'Хороший ремонт', 'Косметический ремонт', 'Предчистовая (White Box)', 'Без отделки', 'Требует ремонта']
                     .map((r) => `<option value="${r}" ${form.renovation === r ? 'selected' : ''}>${r}</option>`)
                     .join('')}
                 </select>
@@ -425,24 +441,24 @@ window.AdsScreen = (() => {
                 </div>`
               : `<div class="form-group">
                   <label class="form-label">Этаж</label>
-                  <input class="form-input tabular" id="ad-floor" placeholder="7 из 16" value="${escapeHtml(form.floor)}" />
+                  <input class="form-input tabular" id="ad-floor" placeholder="5 из 9" value="${escapeHtml(form.floor)}" />
                 </div>`
           }
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Район / метро / ЖК</label>
-            <input class="form-input" id="ad-location" placeholder="м. Профсоюзная, 7 мин" value="${escapeHtml(form.location)}" />
+            <label class="form-label">Район / улица / ЖК</label>
+            <input class="form-input" id="ad-location" placeholder="Центр, ул. Ленина" value="${escapeHtml(form.location)}" />
           </div>
           <div class="form-group">
             <label class="form-label">${form.segment === 'rent' ? 'Цена в месяц' : 'Цена'}</label>
-            <input class="form-input tabular" id="ad-price" placeholder="${form.segment === 'rent' ? '65 000 ₽/мес' : '11 900 000 ₽'}" value="${escapeHtml(form.price)}" />
+            <input class="form-input tabular" id="ad-price" placeholder="${form.segment === 'rent' ? '35 000 ₽/мес' : '5 900 000 ₽'}" value="${escapeHtml(form.price)}" />
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Ключевые плюсы (нажмите, чтобы выбрать)</label>
+          <label class="form-label">Плюсы объекта</label>
           <div class="chip-grid">
             ${featuresList
               .map(
@@ -457,7 +473,7 @@ window.AdsScreen = (() => {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Стиль текста</label>
+          <label class="form-label">Формат</label>
           <div class="segmented" style="margin-bottom:0">
             ${TONES.map(
               (t) => `
@@ -470,13 +486,13 @@ window.AdsScreen = (() => {
         </div>
 
         <div class="form-group mt-12">
-          <label class="form-label">Дополнительные детали (необязательно)</label>
-          <textarea class="form-textarea" id="ad-extra" style="min-height:66px" placeholder="Например: окна во двор на юг, кухня 14 м², встроенная техника Bosch...">${escapeHtml(form.extra)}</textarea>
+          <label class="form-label">Детали от себя (необязательно)</label>
+          <textarea class="form-textarea" id="ad-extra" style="min-height:66px" placeholder="Окна во двор, кухня 12 м², остаётся кухонный гарнитур, тихие соседи...">${escapeHtml(form.extra)}</textarea>
         </div>
 
         <button class="btn btn-primary btn-full" id="btn-generate-ad" ${isGenerating ? 'disabled' : ''}>
           ${window.Icons.sparkles(17)}
-          ${isGenerating ? 'Нейросеть пишет текст...' : hasAIKey ? 'Сгенерировать через ИИ' : 'Собрать текст объявления'}
+          ${isGenerating ? 'Пишу текст...' : hasAIKey ? 'Сгенерировать через ИИ' : 'Собрать объявление'}
         </button>
       </div>
 
@@ -488,7 +504,7 @@ window.AdsScreen = (() => {
             <div class="card ai-output-card">
               <div class="ai-status-row">
                 <span class="badge ${lastSource === 'ai' ? 'badge-accent' : 'badge-emerald'}">
-                  ${window.Icons.sparkles(13)} ${lastSource === 'ai' ? 'Сгенерировано ИИ' : 'Готовый текст'}
+                  ${lastSource === 'ai' ? 'Текст от ИИ' : 'Готовый текст'}
                 </span>
                 <span class="text-xs tabular" id="ad-char-count">${generatedText.length} симв.</span>
               </div>
@@ -503,7 +519,7 @@ window.AdsScreen = (() => {
                 <button class="btn btn-secondary btn-sm" style="flex:1;color:var(--accent);border-color:rgba(99,102,241,0.35)" id="btn-share-ad-max">
                   ${window.Icons.message(15)} В MAX
                 </button>
-                <button class="btn btn-secondary btn-sm" id="btn-regen-ad" title="Сгенерировать другой вариант">
+                <button class="btn btn-secondary btn-sm" id="btn-regen-ad" title="Другой вариант">
                   ${window.Icons.refresh(15)}
                 </button>
               </div>

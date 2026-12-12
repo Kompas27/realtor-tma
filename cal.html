@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Календарь — Риелтор Pro</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #0b0f19;
+        color: #f1f5f9;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 380px;
+        background: #141c2f;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 22px;
+        padding: 24px 20px;
+      }
+      .tag { font-size: 12px; font-weight: 700; color: #818cf8; text-transform: uppercase; letter-spacing: 0.04em; }
+      .title { font-size: 20px; font-weight: 800; margin: 6px 0 6px; line-height: 1.25; }
+      .meta { font-size: 14px; color: #94a3b8; margin-bottom: 18px; line-height: 1.45; }
+      .btn {
+        display: block;
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 14px;
+        text-align: center;
+        text-decoration: none;
+        font-size: 15px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        margin-bottom: 10px;
+      }
+      .btn-apple { background: linear-gradient(135deg, #6366f1, #3b82f6); color: #fff; }
+      .btn-google { background: #1c2640; color: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.2); }
+      .hint { font-size: 12px; color: #64748b; text-align: center; margin-top: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="tag">Напоминание о прозвоне</div>
+      <div class="title" id="ev-title">Прозвон</div>
+      <div class="meta" id="ev-meta"></div>
+      <a class="btn btn-apple" id="btn-apple" href="#">Добавить в Apple Календарь</a>
+      <a class="btn btn-google" id="btn-google" href="#" target="_blank" rel="noopener">Добавить в Google Календарь</a>
+      <div class="hint">После добавления можно вернуться в Telegram</div>
+    </div>
+    <script>
+      const p = new URLSearchParams(location.search);
+      const title = p.get('t') || 'Прозвон клиента';
+      const dateIso = (p.get('d') || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
+      const timeStr = (p.get('tm') || '10:00').replace(/[^0-9:]/g, '');
+      const desc = p.get('desc') || '';
+
+      const dClean = dateIso.replace(/-/g, '');
+      const tParts = timeStr.split(':');
+      const hh = String(Number(tParts[0] || 10)).padStart(2, '0');
+      const mm = String(Number(tParts[1] || 0)).padStart(2, '0');
+      const endHh = String(Math.min(23, Number(hh) + 1)).padStart(2, '0');
+
+      const dtStart = dClean + 'T' + hh + mm + '00';
+      const dtEnd = dClean + 'T' + endHh + mm + '00';
+
+      document.getElementById('ev-title').textContent = title;
+      document.getElementById('ev-meta').textContent = dateIso + ' в ' + hh + ':' + mm + (desc ? ' · ' + desc : '');
+
+      const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Realtor Pro//RU',
+        'BEGIN:VEVENT',
+        'UID:' + Date.now() + '@realtor-pro',
+        'DTSTART:' + dtStart,
+        'DTEND:' + dtEnd,
+        'SUMMARY:' + esc(title),
+        'DESCRIPTION:' + esc(desc),
+        'BEGIN:VALARM',
+        'TRIGGER:-PT15M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:' + esc(title),
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n');
+
+      const dataUri = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+      const appleBtn = document.getElementById('btn-apple');
+      appleBtn.href = dataUri;
+      appleBtn.setAttribute('download', 'realtor-call.ics');
+
+      const gcalUrl =
+        'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+        '&text=' + encodeURIComponent(title) +
+        '&dates=' + encodeURIComponent(dtStart + '/' + dtEnd) +
+        '&details=' + encodeURIComponent(desc);
+      document.getElementById('btn-google').href = gcalUrl;
+
+      // Auto-trigger Apple Calendar in Safari on iOS
+      if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        setTimeout(() => {
+          window.location.href = dataUri;
+        }, 180);
+      }
+    </script>
+  </body>
+</html>

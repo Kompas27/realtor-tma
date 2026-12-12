@@ -169,7 +169,7 @@ window.AppData = (() => {
         segment: 'secondary',
         status: 'showing',
         budget: '11 500 000 ₽',
-        objectInfo: '2-к квартира у метро, одобрена ипотека',
+        objectInfo: '2-к квартира в центре, одобрена ипотека',
         nextCallDate: todayISO(0),
         nextCallTime: '14:30',
         notes: [

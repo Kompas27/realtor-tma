@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Вызов — Риелтор Pro</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #0b0f19;
+        color: #f1f5f9;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 360px;
+        background: #141c2f;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 22px;
+        padding: 24px 20px;
+        text-align: center;
+      }
+      .name { font-size: 16px; color: #94a3b8; margin-bottom: 6px; }
+      .num { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-bottom: 20px; }
+      .btn {
+        display: block;
+        width: 100%;
+        padding: 15px 18px;
+        border-radius: 14px;
+        text-decoration: none;
+        font-size: 16px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+      }
+      .btn-call { background: #10b981; color: #fff; margin-bottom: 10px; }
+      .btn-copy { background: #1c2640; color: #f1f5f9; }
+      .hint { margin-top: 14px; font-size: 12.5px; color: #64748b; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="name" id="cname">Звонок клиенту</div>
+      <div class="num" id="cnum">—</div>
+      <a class="btn btn-call" id="dial-link" href="#">Позвонить</a>
+      <button class="btn btn-copy" id="copy-btn" type="button">Скопировать номер</button>
+      <div class="hint">После звонка вернитесь в Telegram</div>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const raw = (params.get('p') || '').replace(/[^\d+]/g, '');
+      const name = params.get('n') || 'Звонок клиенту';
+      document.getElementById('cname').textContent = name;
+      document.getElementById('cnum').textContent = raw || 'Номер не указан';
+      const link = document.getElementById('dial-link');
+      if (raw) {
+        link.href = 'tel:' + raw;
+        setTimeout(() => {
+          window.location.href = 'tel:' + raw;
+        }, 120);
+      }
+      document.getElementById('copy-btn').addEventListener('click', async () => {
+        if (!raw) return;
+        try {
+          await navigator.clipboard.writeText(raw);
+          document.getElementById('copy-btn').textContent = 'Скопировано!';
+        } catch (_) {}
+      });
+    </script>
+  </body>
+</html>

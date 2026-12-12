@@ -1,6 +1,5 @@
 window.CallsScreen = (() => {
   let filterMode = 'focus'; // focus | overdue | upcoming | all
-  let segmentFilter = 'all';
   let searchQuery = '';
 
   const getUrgency = (c) => {
@@ -21,15 +20,25 @@ window.CallsScreen = (() => {
 
   const cleanPhone = (p) => String(p || '').replace(/[^\d+]/g, '');
 
-  const downloadICS = (c) => {
+  const openCalendarForContact = (c) => {
+    const desc = [c.objectInfo, c.budget, c.phone].filter(Boolean).join(' · ');
+    const opened = window.TG.openCalendarHelper({
+      title: `Прозвон: ${c.name}`,
+      date: c.nextCallDate || window.AppData.todayISO(0),
+      time: c.nextCallTime || '10:00',
+      description: desc,
+    });
+    if (opened) {
+      window.App.toast('Открываю календарь...', 'success');
+      return;
+    }
+    // Fallback for local file:// preview
     const dateStr = (c.nextCallDate || window.AppData.todayISO(0)).replace(/-/g, '');
     const timeRaw = (c.nextCallTime || '10:00').replace(':', '');
     const startDT = `${dateStr}T${timeRaw}00`;
     const hourNum = Number(timeRaw.slice(0, 2));
     const endHour = String(Math.min(23, hourNum + 1)).padStart(2, '0');
     const endDT = `${dateStr}T${endHour}${timeRaw.slice(2)}00`;
-    const seg = window.AppData.getSegment(c.segment).label;
-    const desc = [c.objectInfo, c.budget, c.phone].filter(Boolean).join(' | ');
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -38,7 +47,7 @@ window.CallsScreen = (() => {
       `UID:${c.id}@realtor-pro`,
       `DTSTART:${startDT}`,
       `DTEND:${endDT}`,
-      `SUMMARY:Прозвон: ${c.name} (${seg})`,
+      `SUMMARY:Прозвон: ${c.name}`,
       `DESCRIPTION:${desc.replace(/\n/g, '\\n')}`,
       'BEGIN:VALARM',
       'TRIGGER:-PT15M',
@@ -48,7 +57,6 @@ window.CallsScreen = (() => {
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');
-
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -58,11 +66,11 @@ window.CallsScreen = (() => {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    window.App.toast('Напоминание (.ics) скачано — откройте для добавления в календарь', 'success');
+    window.App.toast('Файл календаря (.ics) скачан', 'success');
   };
 
   const render = (state) => {
-    const { escapeHtml, formatShortDate, getSegment, getRole, getStatus, SEGMENTS } = window.AppData;
+    const { escapeHtml, formatShortDate, getStatus } = window.AppData;
     const calls = state.calls || [];
 
     const overdueCount = calls.filter((c) => getUrgency(c) === 'overdue').length;
@@ -74,7 +82,6 @@ window.CallsScreen = (() => {
       if (filterMode === 'focus' && u !== 'overdue' && u !== 'today') return false;
       if (filterMode === 'overdue' && u !== 'overdue') return false;
       if (filterMode === 'upcoming' && u !== 'upcoming') return false;
-      if (segmentFilter !== 'all' && c.segment !== segmentFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const hay = `${c.name} ${c.phone} ${c.objectInfo} ${c.budget}`.toLowerCase();
@@ -94,8 +101,6 @@ window.CallsScreen = (() => {
       ? filtered
           .map((c) => {
             const u = getUrgency(c);
-            const seg = getSegment(c.segment);
-            const role = getRole(c.role);
             const st = getStatus(c.status);
             const dateBadgeCls =
               u === 'overdue' ? 'badge-rose' : u === 'today' ? 'badge-amber' : u === 'deal' ? 'badge-emerald' : 'badge-accent';
@@ -104,17 +109,21 @@ window.CallsScreen = (() => {
                 ? 'Закрыта'
                 : `${formatShortDate(c.nextCallDate)}${c.nextCallTime ? ' · ' + c.nextCallTime : ''}`;
             const lastNote = c.notes && c.notes.length ? c.notes[0].text : '';
+            const showStatus = c.status && c.status !== 'new' && c.status !== 'active';
 
             return `
               <div class="card call-card urgency-${u}" data-open-call="${c.id}">
                 <div class="call-card-head">
-                  <div>
+                  <div style="min-width:0">
                     <div class="call-name">${escapeHtml(c.name)}</div>
-                    <div class="call-meta-row">
-                      <span class="badge" style="color:${seg.color};background:${seg.color}20">${escapeHtml(seg.short)}</span>
-                      <span class="badge">${escapeHtml(role.label)}</span>
-                      <span class="badge" style="color:${st.color}">${escapeHtml(st.label)}</span>
-                    </div>
+                    ${
+                      c.phone || showStatus
+                        ? `<div class="call-meta-row">
+                            ${c.phone ? `<span class="text-xs tabular" style="color:var(--text-2);font-weight:550">${escapeHtml(c.phone)}</span>` : ''}
+                            ${showStatus ? `<span class="badge" style="color:${st.color}">${escapeHtml(st.label)}</span>` : ''}
+                          </div>`
+                        : ''
+                    }
                   </div>
                   <span class="call-date-pill ${dateBadgeCls} tabular">
                     ${window.Icons.clock(12)}
@@ -122,9 +131,9 @@ window.CallsScreen = (() => {
                   </span>
                 </div>
 
-                ${c.budget ? `<div class="call-budget tabular">${escapeHtml(c.budget)}</div>` : ''}
                 ${c.objectInfo ? `<div class="call-desc">${escapeHtml(c.objectInfo)}</div>` : ''}
-                ${lastNote ? `<div class="text-xs mt-8" style="opacity:0.85">💬 ${escapeHtml(lastNote)}</div>` : ''}
+                ${c.budget ? `<div class="call-budget tabular">${escapeHtml(c.budget)}</div>` : ''}
+                ${lastNote ? `<div class="text-xs mt-8" style="opacity:0.8">${escapeHtml(lastNote)}</div>` : ''}
 
                 <div class="call-actions" data-stop-prop="1">
                   ${
@@ -140,7 +149,7 @@ window.CallsScreen = (() => {
                   <button type="button" class="btn btn-sm btn-secondary" data-shift-call="${c.id}" title="Перенести на завтра">
                     +1 дн
                   </button>
-                  <button type="button" class="btn btn-sm btn-secondary" data-ics-call="${c.id}" title="Добавить в календарь телефона">
+                  <button type="button" class="btn btn-sm btn-secondary" data-ics-call="${c.id}" title="Добавить в календарь">
                     ${window.Icons.calendar(14)}
                   </button>
                 </div>
@@ -155,7 +164,7 @@ window.CallsScreen = (() => {
           <div class="empty-sub">${
             filterMode === 'focus'
               ? 'Отличная работа! Можно посмотреть все контакты или добавить нового клиента.'
-              : 'Добавьте собственника или покупателя, чтобы не забыть дату следующего касания.'
+              : 'Добавьте клиента, чтобы не забыть дату следующего звонка.'
           }</div>
           <div class="flex-row" style="justify-content:center">
             ${filterMode !== 'all' ? `<button class="btn btn-secondary btn-sm" id="btn-show-all-calls">Показать все (${calls.length})</button>` : ''}
@@ -168,7 +177,7 @@ window.CallsScreen = (() => {
       <div class="screen-head">
         <div>
           <h1 class="screen-title">Прозвоны</h1>
-          <div class="screen-subtitle">План касаний и напоминания</div>
+          <div class="screen-subtitle">План звонков на день</div>
         </div>
         <button class="btn btn-primary btn-sm" id="btn-add-call">
           ${window.Icons.plus(16)} Новый
@@ -183,7 +192,7 @@ window.CallsScreen = (() => {
           Просрочено <span class="pill-count tabular">${overdueCount}</span>
         </button>
         <button class="pill ${filterMode === 'upcoming' ? 'active' : ''}" data-call-filter="upcoming">
-          Предстоящие <span class="pill-count tabular">${upcomingCount}</span>
+          Позже <span class="pill-count tabular">${upcomingCount}</span>
         </button>
         <button class="pill ${filterMode === 'all' ? 'active' : ''}" data-call-filter="all">
           Все <span class="pill-count tabular">${calls.length}</span>
@@ -196,20 +205,9 @@ window.CallsScreen = (() => {
           type="search"
           class="search-input"
           id="calls-search-input"
-          placeholder="Поиск по имени, телефону, объекту..."
+          placeholder="Поиск по имени, телефону, заметке..."
           value="${escapeHtml(searchQuery)}"
         />
-      </div>
-
-      <div class="scroll-row">
-        <button class="pill ${segmentFilter === 'all' ? 'active' : ''}" data-call-seg="all">Все сегменты</button>
-        ${SEGMENTS.map(
-          (s) => `
-          <button class="pill ${segmentFilter === s.id ? 'active' : ''}" data-call-seg="${s.id}">
-            ${escapeHtml(s.short)}
-          </button>
-        `
-        ).join('')}
       </div>
 
       <div class="calls-list">${cardsHtml}</div>
@@ -255,7 +253,7 @@ window.CallsScreen = (() => {
         </div>
         <div class="form-group">
           <label class="form-label">Объект / заметка</label>
-          <textarea class="form-textarea" name="objectInfo" style="min-height:68px" placeholder="2-к у метро, бюджет 11 млн...">${escapeHtml(c.objectInfo)}</textarea>
+          <textarea class="form-textarea" name="objectInfo" style="min-height:68px" placeholder="2-к в центре, бюджет 11 млн...">${escapeHtml(c.objectInfo)}</textarea>
         </div>
 
         <details class="extra-details mb-12" ${hasExtra ? 'open' : ''}>
@@ -586,12 +584,11 @@ window.CallsScreen = (() => {
     `,
       (root) => {
         const icsBtn = root.querySelector('#det-ics');
-        if (icsBtn) icsBtn.addEventListener('click', () => downloadICS(c));
+        if (icsBtn) icsBtn.addEventListener('click', () => openCalendarForContact(c));
         const dialBtn = root.querySelector('#det-dial');
         if (dialBtn) {
-          dialBtn.addEventListener('click', async () => {
-            const p = await window.TG.dialPhone(c.phone);
-            if (p) window.App.toast(`Вызов ${p} (номер скопирован)`, 'success');
+          dialBtn.addEventListener('click', () => {
+            window.TG.dialPhone(c.phone, c.name);
           });
         }
         const maxBtn = root.querySelector('#det-max');
@@ -643,14 +640,6 @@ window.CallsScreen = (() => {
       });
     });
 
-    container.querySelectorAll('[data-call-seg]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        window.TG.haptic('selection');
-        segmentFilter = btn.dataset.callSeg;
-        window.App.render();
-      });
-    });
-
     const search = container.querySelector('#calls-search-input');
     if (search) {
       search.addEventListener('input', (e) => {
@@ -677,11 +666,10 @@ window.CallsScreen = (() => {
     });
 
     container.querySelectorAll('[data-tel-call]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const c = window.App.getState().calls.find((x) => x.id === btn.dataset.telCall);
         if (c && c.phone) {
-          const p = await window.TG.dialPhone(c.phone);
-          if (p) window.App.toast(`Вызов ${p} (номер скопирован)`, 'success');
+          window.TG.dialPhone(c.phone, c.name);
         }
       });
     });
@@ -718,7 +706,7 @@ window.CallsScreen = (() => {
     container.querySelectorAll('[data-ics-call]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const c = window.App.getState().calls.find((x) => x.id === btn.dataset.icsCall);
-        if (c) downloadICS(c);
+        if (c) openCalendarForContact(c);
       });
     });
   };
