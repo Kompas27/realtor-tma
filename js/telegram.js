@@ -172,11 +172,53 @@ window.TG = (() => {
     return ok;
   };
 
+  const normalizePhoneForDial = (raw) => {
+    const cleaned = String(raw || '').replace(/[^\d+]/g, '');
+    if (!cleaned) return '';
+    const digits = cleaned.replace(/^\+/, '');
+    if (digits.length === 11 && digits.startsWith('8')) return '+7' + digits.slice(1);
+    if (digits.length === 10 && digits.startsWith('9')) return '+7' + digits;
+    if (digits.length === 11 && digits.startsWith('7')) return '+7' + digits.slice(1);
+    return cleaned.startsWith('+') ? cleaned : '+' + digits;
+  };
+
+  const dialPhone = async (rawPhone) => {
+    const phone = normalizePhoneForDial(rawPhone);
+    if (!phone) return false;
+    haptic('medium');
+    await copyText(phone);
+    // Direct window.location.href bypasses Telegram WebApp.openLink restrictions on tel: scheme
+    window.location.href = `tel:${phone}`;
+    return phone;
+  };
+
+  const openMaxApp = async (rawPhone) => {
+    haptic('light');
+    const phone = normalizePhoneForDial(rawPhone);
+    if (phone) await copyText(phone);
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    if (isAndroid) {
+      window.location.href =
+        'intent://max.ru/#Intent;scheme=max;package=ru.oneme.app;S.browser_fallback_url=https%3A%2F%2Fmax.ru%2F;end;';
+    } else if (isIOS) {
+      window.location.href = 'max://';
+    } else {
+      openExternal('https://web.max.ru/');
+    }
+    return phone;
+  };
+
   const shareToMax = async (text) => {
     haptic('light');
     await copyText(text);
-    const maxShareUrl = `https://max.ru/:share?text=${encodeURIComponent(text)}`;
-    openExternal(maxShareUrl);
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) {
+      window.location.href = `intent://max.ru/:share?text=${encodeURIComponent(text)}#Intent;scheme=https;package=ru.oneme.app;S.browser_fallback_url=https%3A%2F%2Fmax.ru%2F;end;`;
+    } else {
+      openExternal(`https://max.ru/:share?text=${encodeURIComponent(text)}`);
+    }
     return true;
   };
 
@@ -193,6 +235,9 @@ window.TG = (() => {
     cloudSet,
     cloudRemoveMany,
     openExternal,
+    normalizePhoneForDial,
+    dialPhone,
+    openMaxApp,
     shareText,
     shareToMax,
     copyText,

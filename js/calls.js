@@ -129,18 +129,18 @@ window.CallsScreen = (() => {
                 <div class="call-actions" data-stop-prop="1">
                   ${
                     c.phone
-                      ? `<a class="btn btn-sm btn-emerald" href="tel:${escapeHtml(cleanPhone(c.phone))}" data-tel-call="${c.id}">
+                      ? `<button type="button" class="btn btn-sm btn-emerald" data-tel-call="${c.id}">
                           ${window.Icons.phoneCall(14)} Позвонить
-                        </a>`
+                        </button>`
                       : ''
                   }
-                  <button class="btn btn-sm btn-primary" data-log-call="${c.id}">
+                  <button type="button" class="btn btn-sm btn-primary" data-log-call="${c.id}">
                     ${window.Icons.check(14)} Итог
                   </button>
-                  <button class="btn btn-sm btn-secondary" data-shift-call="${c.id}" title="Перенести на завтра">
+                  <button type="button" class="btn btn-sm btn-secondary" data-shift-call="${c.id}" title="Перенести на завтра">
                     +1 дн
                   </button>
-                  <button class="btn btn-sm btn-secondary" data-ics-call="${c.id}" title="Добавить в календарь телефона">
+                  <button type="button" class="btn btn-sm btn-secondary" data-ics-call="${c.id}" title="Добавить в календарь телефона">
                     ${window.Icons.calendar(14)}
                   </button>
                 </div>
@@ -221,104 +221,104 @@ window.CallsScreen = (() => {
     const c = existing || {
       name: '',
       phone: '',
-      telegram: '',
-      maxLink: '',
       role: 'buyer',
       segment: 'secondary',
       status: 'new',
       budget: '',
       objectInfo: '',
       nextCallDate: todayISO(0),
-      nextCallTime: '11:00',
+      nextCallTime: '',
     };
+    const hasExtra = Boolean(existing && (c.budget || c.nextCallTime || c.status !== 'new'));
 
     window.App.openModal(
-      existing ? 'Редактировать контакт' : 'Новый контакт для прозвона',
+      existing ? 'Редактировать контакт' : 'Новый контакт',
       `
       <form id="call-form">
         <div class="form-group">
-          <label class="form-label">Имя клиента / собственника *</label>
-          <input class="form-input" name="name" required placeholder="Например: Сергей Иванов" value="${escapeHtml(c.name)}" />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Телефон</label>
-            <input class="form-input tabular" name="phone" type="tel" placeholder="+7 999 000-00-00" value="${escapeHtml(c.phone)}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Telegram (@ник)</label>
-            <input class="form-input" name="telegram" placeholder="@username" value="${escapeHtml(c.telegram)}" />
-          </div>
+          <label class="form-label">Имя *</label>
+          <input class="form-input" name="name" required placeholder="Например: Сергей" value="${escapeHtml(c.name)}" />
         </div>
         <div class="form-group">
-          <label class="form-label">MAX (ссылка на профиль/чат — необязательно)</label>
-          <input class="form-input" name="maxLink" placeholder="https://max.ru/u/..." value="${escapeHtml(c.maxLink || '')}" />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Сегмент</label>
-            <select class="form-select" name="segment">
-              ${SEGMENTS.map((s) => `<option value="${s.id}" ${c.segment === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Роль</label>
-            <select class="form-select" name="role">
-              ${ROLES.map((r) => `<option value="${r.id}" ${c.role === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Статус</label>
-            <select class="form-select" name="status">
-              ${CALL_STATUSES.map((s) => `<option value="${s.id}" ${c.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Бюджет / Цена</label>
-            <input class="form-input tabular" name="budget" placeholder="12 000 000 ₽" value="${escapeHtml(c.budget)}" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Дата прозвона</label>
-            <input class="form-input tabular" name="nextCallDate" type="date" value="${escapeHtml(c.nextCallDate)}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Время</label>
-            <input class="form-input tabular" name="nextCallTime" type="time" value="${escapeHtml(c.nextCallTime || '11:00')}" />
-          </div>
+          <label class="form-label">Телефон</label>
+          <input class="form-input tabular" name="phone" type="tel" placeholder="+7 999 000-00-00" value="${escapeHtml(c.phone)}" />
         </div>
         <div class="form-group">
-          <label class="form-label">Объект / запрос</label>
-          <textarea class="form-textarea" name="objectInfo" placeholder="2-к квартира у метро, одобрена ипотека, нужен балкон...">${escapeHtml(c.objectInfo)}</textarea>
+          <label class="form-label">Когда позвонить</label>
+          <div class="chip-grid mb-8" id="form-quick-dates">
+            <button type="button" class="chip ${c.nextCallDate === todayISO(0) ? 'selected' : ''}" data-qshift="0">Сегодня</button>
+            <button type="button" class="chip ${c.nextCallDate === todayISO(1) ? 'selected' : ''}" data-qshift="1">Завтра</button>
+            <button type="button" class="chip ${c.nextCallDate === todayISO(3) ? 'selected' : ''}" data-qshift="3">+3 дня</button>
+            <button type="button" class="chip ${c.nextCallDate === todayISO(7) ? 'selected' : ''}" data-qshift="7">+Неделя</button>
+          </div>
+          <input class="form-input tabular" name="nextCallDate" type="date" value="${escapeHtml(c.nextCallDate)}" />
         </div>
-        ${
-          !existing
-            ? `<div class="form-group">
-                <label class="form-label">Первая заметка (необязательно)</label>
-                <input class="form-input" name="firstNote" placeholder="О чём договорились..." />
-              </div>`
-            : ''
-        }
-        <button type="submit" class="btn btn-primary btn-full mt-8">
-          ${existing ? 'Сохранить изменения' : 'Добавить в прозвоны'}
+        <div class="form-group">
+          <label class="form-label">Объект / заметка</label>
+          <textarea class="form-textarea" name="objectInfo" style="min-height:68px" placeholder="2-к у метро, бюджет 11 млн...">${escapeHtml(c.objectInfo)}</textarea>
+        </div>
+
+        <details class="extra-details mb-12" ${hasExtra ? 'open' : ''}>
+          <summary class="extra-summary">Дополнительно (сегмент, роль, бюджет, время)</summary>
+          <div class="mt-12">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Сегмент</label>
+                <select class="form-select" name="segment">
+                  ${SEGMENTS.map((s) => `<option value="${s.id}" ${c.segment === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Роль</label>
+                <select class="form-select" name="role">
+                  ${ROLES.map((r) => `<option value="${r.id}" ${c.role === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Статус</label>
+                <select class="form-select" name="status">
+                  ${CALL_STATUSES.map((s) => `<option value="${s.id}" ${c.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Бюджет / Цена</label>
+                <input class="form-input tabular" name="budget" placeholder="12 000 000 ₽" value="${escapeHtml(c.budget)}" />
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Время звонка (необязательно)</label>
+              <input class="form-input tabular" name="nextCallTime" type="time" value="${escapeHtml(c.nextCallTime || '')}" />
+            </div>
+          </div>
+        </details>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          ${existing ? 'Сохранить' : 'Добавить контакт'}
         </button>
       </form>
     `,
       (root) => {
+        const dateInp = root.querySelector('input[name="nextCallDate"]');
+        root.querySelectorAll('#form-quick-dates .chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.TG.haptic('selection');
+            root.querySelectorAll('#form-quick-dates .chip').forEach((b) => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            dateInp.value = todayISO(Number(btn.dataset.qshift));
+          });
+        });
+
         root.querySelector('#call-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const payload = {
             name: String(fd.get('name') || '').trim(),
             phone: String(fd.get('phone') || '').trim(),
-            telegram: String(fd.get('telegram') || '').trim().replace(/^@/, ''),
-            maxLink: String(fd.get('maxLink') || '').trim(),
-            segment: String(fd.get('segment')),
-            role: String(fd.get('role')),
-            status: String(fd.get('status')),
+            segment: String(fd.get('segment') || 'secondary'),
+            role: String(fd.get('role') || 'buyer'),
+            status: String(fd.get('status') || 'new'),
             budget: String(fd.get('budget') || '').trim(),
             objectInfo: String(fd.get('objectInfo') || '').trim(),
             nextCallDate: String(fd.get('nextCallDate') || ''),
@@ -331,13 +331,10 @@ window.CallsScreen = (() => {
               const target = st.calls.find((x) => x.id === existing.id);
               if (target) Object.assign(target, payload);
             } else {
-              const firstNote = String(fd.get('firstNote') || '').trim();
               st.calls.unshift({
                 id: window.AppData.uid('call'),
                 ...payload,
-                notes: firstNote
-                  ? [{ id: window.AppData.uid('n'), date: window.AppData.todayISO(0), text: firstNote, outcome: 'Контакт' }]
-                  : [],
+                notes: [],
                 createdAt: Date.now(),
               });
             }
@@ -512,8 +509,8 @@ window.CallsScreen = (() => {
     const seg = getSegment(c.segment);
     const role = getRole(c.role);
     const st = getStatus(c.status);
-    const digits = cleanPhone(c.phone).replace(/^\+/, '');
-    const waDigits = digits.startsWith('8') && digits.length === 11 ? '7' + digits.slice(1) : digits;
+    const normPhone = window.TG.normalizePhoneForDial(c.phone);
+    const waDigits = normPhone.replace(/^\+/, '');
 
     window.App.openModal(
       c.name,
@@ -542,22 +539,22 @@ window.CallsScreen = (() => {
       <div class="flex-row mb-12" style="flex-wrap:wrap">
         ${
           c.phone
-            ? `<a class="btn btn-emerald btn-sm" style="flex:1" href="tel:${escapeHtml(cleanPhone(c.phone))}">${window.Icons.phoneCall(15)} Позвонить</a>`
-            : ''
-        }
-        ${
-          c.maxLink || waDigits.length >= 10
-            ? `<button class="btn btn-secondary btn-sm" style="flex:1;border-color:rgba(99,102,241,0.35);color:var(--accent)" id="det-max">${window.Icons.message(15)} MAX</button>`
+            ? `<button type="button" class="btn btn-emerald btn-sm" style="flex:1" id="det-dial">${window.Icons.phoneCall(15)} Позвонить</button>`
             : ''
         }
         ${
           waDigits.length >= 10
-            ? `<button class="btn btn-secondary btn-sm" style="flex:1" id="det-wa">${window.Icons.message(15)} WhatsApp</button>`
+            ? `<button type="button" class="btn btn-secondary btn-sm" style="flex:1" id="det-tg">${window.Icons.send(15)} Telegram</button>`
             : ''
         }
         ${
-          c.telegram
-            ? `<button class="btn btn-secondary btn-sm" style="flex:1" id="det-tg">${window.Icons.send(15)} Telegram</button>`
+          waDigits.length >= 10
+            ? `<button type="button" class="btn btn-secondary btn-sm" style="flex:1" id="det-wa">${window.Icons.message(15)} WhatsApp</button>`
+            : ''
+        }
+        ${
+          waDigits.length >= 10
+            ? `<button type="button" class="btn btn-secondary btn-sm" style="flex:1;border-color:rgba(99,102,241,0.35);color:var(--accent)" id="det-max">${window.Icons.message(15)} MAX</button>`
             : ''
         }
       </div>
@@ -590,29 +587,24 @@ window.CallsScreen = (() => {
       (root) => {
         const icsBtn = root.querySelector('#det-ics');
         if (icsBtn) icsBtn.addEventListener('click', () => downloadICS(c));
+        const dialBtn = root.querySelector('#det-dial');
+        if (dialBtn) {
+          dialBtn.addEventListener('click', async () => {
+            const p = await window.TG.dialPhone(c.phone);
+            if (p) window.App.toast(`Вызов ${p} (номер скопирован)`, 'success');
+          });
+        }
         const maxBtn = root.querySelector('#det-max');
         if (maxBtn) {
           maxBtn.addEventListener('click', async () => {
-            window.TG.haptic('light');
-            const rawMax = String(c.maxLink || '').trim();
-            if (rawMax) {
-              const url = rawMax.startsWith('http://') || rawMax.startsWith('https://')
-                ? rawMax
-                : `https://max.ru/${rawMax.replace(/^\/+/, '').replace(/^@/, '')}`;
-              window.TG.openExternal(url);
-            } else {
-              if (c.phone) {
-                await window.TG.copyText(cleanPhone(c.phone));
-                window.App.toast('Номер скопирован — вставьте в поиск MAX', 'success');
-              }
-              window.TG.openExternal('https://max.ru/');
-            }
+            const p = await window.TG.openMaxApp(c.phone);
+            window.App.toast(`Номер ${p || ''} скопирован — вставьте в поиск MAX`, 'success');
           });
         }
         const waBtn = root.querySelector('#det-wa');
         if (waBtn) waBtn.addEventListener('click', () => window.TG.openExternal(`https://wa.me/${waDigits}`));
         const tgBtn = root.querySelector('#det-tg');
-        if (tgBtn) tgBtn.addEventListener('click', () => window.TG.openExternal(`https://t.me/${c.telegram}`));
+        if (tgBtn) tgBtn.addEventListener('click', () => window.TG.openExternal(`https://t.me/+${waDigits}`));
         root.querySelector('#det-log').addEventListener('click', () => openLogOutcomeModal(c.id));
         root.querySelector('#det-edit').addEventListener('click', () => openContactForm(c));
         root.querySelector('#det-del').addEventListener('click', () => {
@@ -681,6 +673,16 @@ window.CallsScreen = (() => {
       card.addEventListener('click', () => {
         window.TG.haptic('light');
         openDetailModal(card.dataset.openCall);
+      });
+    });
+
+    container.querySelectorAll('[data-tel-call]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const c = window.App.getState().calls.find((x) => x.id === btn.dataset.telCall);
+        if (c && c.phone) {
+          const p = await window.TG.dialPhone(c.phone);
+          if (p) window.App.toast(`Вызов ${p} (номер скопирован)`, 'success');
+        }
       });
     });
 
