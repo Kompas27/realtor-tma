@@ -1,0 +1,191 @@
+window.TG = (() => {
+  const getWebApp = () => (window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null);
+
+  const isInsideTelegram = () => {
+    const wa = getWebApp();
+    return Boolean(wa && wa.initData && wa.initData.length > 0);
+  };
+
+  const hasCloudStorage = () => {
+    const wa = getWebApp();
+    return Boolean(wa && wa.CloudStorage && typeof wa.CloudStorage.getItem === 'function' && isInsideTelegram());
+  };
+
+  const init = (theme) => {
+    const wa = getWebApp();
+    if (!wa) return;
+    try {
+      wa.ready();
+      wa.expand();
+      applyChromeColors(theme);
+    } catch (_) {
+      // Safe outside Telegram
+    }
+  };
+
+  const applyChromeColors = (theme) => {
+    const wa = getWebApp();
+    if (!wa) return;
+    const bg = theme === 'dark' ? '#0B0F19' : '#F2F5FA';
+    try {
+      if (typeof wa.setHeaderColor === 'function') wa.setHeaderColor(bg);
+      if (typeof wa.setBackgroundColor === 'function') wa.setBackgroundColor(bg);
+    } catch (_) {}
+  };
+
+  const getPreferredTheme = () => {
+    const wa = getWebApp();
+    if (wa && (wa.colorScheme === 'light' || wa.colorScheme === 'dark')) {
+      return wa.colorScheme;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      return 'light';
+    }
+    return 'dark';
+  };
+
+  const getUser = () => {
+    const wa = getWebApp();
+    const u = wa && wa.initDataUnsafe && wa.initDataUnsafe.user;
+    if (u && u.first_name) {
+      return {
+        name: u.first_name,
+        fullName: [u.first_name, u.last_name].filter(Boolean).join(' '),
+        username: u.username || '',
+      };
+    }
+    return { name: 'Риелтор', fullName: 'Риелтор', username: '' };
+  };
+
+  const haptic = (type = 'light') => {
+    const wa = getWebApp();
+    if (!wa || !wa.HapticFeedback) return;
+    try {
+      if (type === 'selection') wa.HapticFeedback.selectionChanged();
+      else if (['success', 'warning', 'error'].includes(type)) wa.HapticFeedback.notificationOccurred(type);
+      else wa.HapticFeedback.impactOccurred(type);
+    } catch (_) {}
+  };
+
+  const cloudGet = (key) =>
+    new Promise((resolve) => {
+      if (!hasCloudStorage()) return resolve(null);
+      try {
+        getWebApp().CloudStorage.getItem(key, (err, val) => {
+          resolve(err ? null : val || null);
+        });
+      } catch (_) {
+        resolve(null);
+      }
+    });
+
+  const cloudGetMany = (keys) =>
+    new Promise((resolve) => {
+      if (!hasCloudStorage() || !keys.length) return resolve({});
+      try {
+        getWebApp().CloudStorage.getItems(keys, (err, vals) => {
+          resolve(err ? {} : vals || {});
+        });
+      } catch (_) {
+        resolve({});
+      }
+    });
+
+  const cloudSet = (key, value) =>
+    new Promise((resolve) => {
+      if (!hasCloudStorage()) return resolve(false);
+      try {
+        getWebApp().CloudStorage.setItem(key, String(value), (err, ok) => {
+          resolve(!err && Boolean(ok));
+        });
+      } catch (_) {
+        resolve(false);
+      }
+    });
+
+  const cloudRemoveMany = (keys) =>
+    new Promise((resolve) => {
+      if (!hasCloudStorage() || !keys.length) return resolve(false);
+      try {
+        getWebApp().CloudStorage.removeItems(keys, (err) => resolve(!err));
+      } catch (_) {
+        resolve(false);
+      }
+    });
+
+  const openExternal = (url) => {
+    const wa = getWebApp();
+    if (wa && isInsideTelegram()) {
+      try {
+        if (url.startsWith('https://t.me/')) {
+          wa.openTelegramLink(url);
+          return;
+        }
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+          wa.openLink(url);
+          return;
+        }
+      } catch (_) {}
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareText = async (text) => {
+    haptic('light');
+    const wa = getWebApp();
+    if (wa && isInsideTelegram()) {
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`;
+      try {
+        wa.openTelegramLink(shareUrl);
+        return true;
+      } catch (_) {}
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return true;
+      } catch (_) {}
+    }
+    return copyText(text);
+  };
+
+  const copyText = async (text) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        haptic('success');
+        return true;
+      }
+    } catch (_) {}
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (_) {}
+    document.body.removeChild(ta);
+    if (ok) haptic('success');
+    return ok;
+  };
+
+  return {
+    init,
+    applyChromeColors,
+    isInsideTelegram,
+    hasCloudStorage,
+    getPreferredTheme,
+    getUser,
+    haptic,
+    cloudGet,
+    cloudGetMany,
+    cloudSet,
+    cloudRemoveMany,
+    openExternal,
+    shareText,
+    copyText,
+  };
+})();

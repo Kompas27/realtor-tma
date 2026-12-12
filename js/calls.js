@@ -1,0 +1,695 @@
+window.CallsScreen = (() => {
+  let filterMode = 'focus'; // focus | overdue | upcoming | all
+  let segmentFilter = 'all';
+  let searchQuery = '';
+
+  const getUrgency = (c) => {
+    if (c.status === 'deal') return 'deal';
+    if (c.status === 'paused') return 'paused';
+    const today = window.AppData.todayISO(0);
+    if (!c.nextCallDate) return 'upcoming';
+    if (c.nextCallDate < today) return 'overdue';
+    if (c.nextCallDate === today) return 'today';
+    return 'upcoming';
+  };
+
+  const countUrgent = (calls) =>
+    calls.filter((c) => {
+      const u = getUrgency(c);
+      return u === 'overdue' || u === 'today';
+    }).length;
+
+  const cleanPhone = (p) => String(p || '').replace(/[^\d+]/g, '');
+
+  const downloadICS = (c) => {
+    const dateStr = (c.nextCallDate || window.AppData.todayISO(0)).replace(/-/g, '');
+    const timeRaw = (c.nextCallTime || '10:00').replace(':', '');
+    const startDT = `${dateStr}T${timeRaw}00`;
+    const hourNum = Number(timeRaw.slice(0, 2));
+    const endHour = String(Math.min(23, hourNum + 1)).padStart(2, '0');
+    const endDT = `${dateStr}T${endHour}${timeRaw.slice(2)}00`;
+    const seg = window.AppData.getSegment(c.segment).label;
+    const desc = [c.objectInfo, c.budget, c.phone].filter(Boolean).join(' | ');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Realtor Pro TMA//RU',
+      'BEGIN:VEVENT',
+      `UID:${c.id}@realtor-pro`,
+      `DTSTART:${startDT}`,
+      `DTEND:${endDT}`,
+      `SUMMARY:Прозвон: ${c.name} (${seg})`,
+      `DESCRIPTION:${desc.replace(/\n/g, '\\n')}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT15M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:Позвонить ${c.name}`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `call-${c.id}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.App.toast('Напоминание (.ics) скачано — откройте для добавления в календарь', 'success');
+  };
+
+  const render = (state) => {
+    const { escapeHtml, formatShortDate, getSegment, getRole, getStatus, SEGMENTS } = window.AppData;
+    const calls = state.calls || [];
+
+    const overdueCount = calls.filter((c) => getUrgency(c) === 'overdue').length;
+    const focusCount = countUrgent(calls);
+    const upcomingCount = calls.filter((c) => getUrgency(c) === 'upcoming').length;
+
+    let filtered = calls.filter((c) => {
+      const u = getUrgency(c);
+      if (filterMode === 'focus' && u !== 'overdue' && u !== 'today') return false;
+      if (filterMode === 'overdue' && u !== 'overdue') return false;
+      if (filterMode === 'upcoming' && u !== 'upcoming') return false;
+      if (segmentFilter !== 'all' && c.segment !== segmentFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const hay = `${c.name} ${c.phone} ${c.objectInfo} ${c.budget}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const da = a.nextCallDate || '9999-99-99';
+      const db = b.nextCallDate || '9999-99-99';
+      if (da !== db) return da.localeCompare(db);
+      return (a.nextCallTime || '23:59').localeCompare(b.nextCallTime || '23:59');
+    });
+
+    const cardsHtml = filtered.length
+      ? filtered
+          .map((c) => {
+            const u = getUrgency(c);
+            const seg = getSegment(c.segment);
+            const role = getRole(c.role);
+            const st = getStatus(c.status);
+            const dateBadgeCls =
+              u === 'overdue' ? 'badge-rose' : u === 'today' ? 'badge-amber' : u === 'deal' ? 'badge-emerald' : 'badge-accent';
+            const dateLabel =
+              u === 'deal'
+                ? 'Закрыта'
+                : `${formatShortDate(c.nextCallDate)}${c.nextCallTime ? ' · ' + c.nextCallTime : ''}`;
+            const lastNote = c.notes && c.notes.length ? c.notes[0].text : '';
+
+            return `
+              <div class="card call-card urgency-${u}" data-open-call="${c.id}">
+                <div class="call-card-head">
+                  <div>
+                    <div class="call-name">${escapeHtml(c.name)}</div>
+                    <div class="call-meta-row">
+                      <span class="badge" style="color:${seg.color};background:${seg.color}20">${escapeHtml(seg.short)}</span>
+                      <span class="badge">${escapeHtml(role.label)}</span>
+                      <span class="badge" style="color:${st.color}">${escapeHtml(st.label)}</span>
+                    </div>
+                  </div>
+                  <span class="call-date-pill ${dateBadgeCls} tabular">
+                    ${window.Icons.clock(12)}
+                    ${escapeHtml(dateLabel)}
+                  </span>
+                </div>
+
+                ${c.budget ? `<div class="call-budget tabular">${escapeHtml(c.budget)}</div>` : ''}
+                ${c.objectInfo ? `<div class="call-desc">${escapeHtml(c.objectInfo)}</div>` : ''}
+                ${lastNote ? `<div class="text-xs mt-8" style="opacity:0.85">💬 ${escapeHtml(lastNote)}</div>` : ''}
+
+                <div class="call-actions" data-stop-prop="1">
+                  ${
+                    c.phone
+                      ? `<a class="btn btn-sm btn-emerald" href="tel:${escapeHtml(cleanPhone(c.phone))}" data-tel-call="${c.id}">
+                          ${window.Icons.phoneCall(14)} Позвонить
+                        </a>`
+                      : ''
+                  }
+                  <button class="btn btn-sm btn-primary" data-log-call="${c.id}">
+                    ${window.Icons.check(14)} Итог
+                  </button>
+                  <button class="btn btn-sm btn-secondary" data-shift-call="${c.id}" title="Перенести на завтра">
+                    +1 дн
+                  </button>
+                  <button class="btn btn-sm btn-secondary" data-ics-call="${c.id}" title="Добавить в календарь телефона">
+                    ${window.Icons.calendar(14)}
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('')
+      : `
+        <div class="empty-state">
+          <div class="empty-ico">${window.Icons.phoneCall(24)}</div>
+          <div class="empty-title">${filterMode === 'focus' ? 'На сегодня все прозвоны закрыты' : 'Контактов пока нет'}</div>
+          <div class="empty-sub">${
+            filterMode === 'focus'
+              ? 'Отличная работа! Можно посмотреть все контакты или добавить нового клиента.'
+              : 'Добавьте собственника или покупателя, чтобы не забыть дату следующего касания.'
+          }</div>
+          <div class="flex-row" style="justify-content:center">
+            ${filterMode !== 'all' ? `<button class="btn btn-secondary btn-sm" id="btn-show-all-calls">Показать все (${calls.length})</button>` : ''}
+            <button class="btn btn-primary btn-sm" id="btn-empty-add-call">${window.Icons.plus(16)} Добавить контакт</button>
+          </div>
+        </div>
+      `;
+
+    return `
+      <div class="screen-head">
+        <div>
+          <h1 class="screen-title">Прозвоны</h1>
+          <div class="screen-subtitle">План касаний и напоминания</div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-add-call">
+          ${window.Icons.plus(16)} Новый
+        </button>
+      </div>
+
+      <div class="scroll-row">
+        <button class="pill ${filterMode === 'focus' ? 'active' : ''} ${overdueCount > 0 ? 'urgent' : ''}" data-call-filter="focus">
+          Сегодня <span class="pill-count tabular">${focusCount}</span>
+        </button>
+        <button class="pill ${filterMode === 'overdue' ? 'active' : ''} ${overdueCount > 0 ? 'urgent' : ''}" data-call-filter="overdue">
+          Просрочено <span class="pill-count tabular">${overdueCount}</span>
+        </button>
+        <button class="pill ${filterMode === 'upcoming' ? 'active' : ''}" data-call-filter="upcoming">
+          Предстоящие <span class="pill-count tabular">${upcomingCount}</span>
+        </button>
+        <button class="pill ${filterMode === 'all' ? 'active' : ''}" data-call-filter="all">
+          Все <span class="pill-count tabular">${calls.length}</span>
+        </button>
+      </div>
+
+      <div class="search-wrap">
+        ${window.Icons.search(17)}
+        <input
+          type="search"
+          class="search-input"
+          id="calls-search-input"
+          placeholder="Поиск по имени, телефону, объекту..."
+          value="${escapeHtml(searchQuery)}"
+        />
+      </div>
+
+      <div class="scroll-row">
+        <button class="pill ${segmentFilter === 'all' ? 'active' : ''}" data-call-seg="all">Все сегменты</button>
+        ${SEGMENTS.map(
+          (s) => `
+          <button class="pill ${segmentFilter === s.id ? 'active' : ''}" data-call-seg="${s.id}">
+            ${escapeHtml(s.short)}
+          </button>
+        `
+        ).join('')}
+      </div>
+
+      <div class="calls-list">${cardsHtml}</div>
+    `;
+  };
+
+  const openContactForm = (existing = null) => {
+    const { SEGMENTS, ROLES, CALL_STATUSES, todayISO, escapeHtml } = window.AppData;
+    const c = existing || {
+      name: '',
+      phone: '',
+      telegram: '',
+      role: 'buyer',
+      segment: 'secondary',
+      status: 'new',
+      budget: '',
+      objectInfo: '',
+      nextCallDate: todayISO(0),
+      nextCallTime: '11:00',
+    };
+
+    window.App.openModal(
+      existing ? 'Редактировать контакт' : 'Новый контакт для прозвона',
+      `
+      <form id="call-form">
+        <div class="form-group">
+          <label class="form-label">Имя клиента / собственника *</label>
+          <input class="form-input" name="name" required placeholder="Например: Сергей Иванов" value="${escapeHtml(c.name)}" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Телефон</label>
+            <input class="form-input tabular" name="phone" type="tel" placeholder="+7 999 000-00-00" value="${escapeHtml(c.phone)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Telegram (@ник)</label>
+            <input class="form-input" name="telegram" placeholder="@username" value="${escapeHtml(c.telegram)}" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Сегмент</label>
+            <select class="form-select" name="segment">
+              ${SEGMENTS.map((s) => `<option value="${s.id}" ${c.segment === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Роль</label>
+            <select class="form-select" name="role">
+              ${ROLES.map((r) => `<option value="${r.id}" ${c.role === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Статус</label>
+            <select class="form-select" name="status">
+              ${CALL_STATUSES.map((s) => `<option value="${s.id}" ${c.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Бюджет / Цена</label>
+            <input class="form-input tabular" name="budget" placeholder="12 000 000 ₽" value="${escapeHtml(c.budget)}" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Дата прозвона</label>
+            <input class="form-input tabular" name="nextCallDate" type="date" value="${escapeHtml(c.nextCallDate)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Время</label>
+            <input class="form-input tabular" name="nextCallTime" type="time" value="${escapeHtml(c.nextCallTime || '11:00')}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Объект / запрос</label>
+          <textarea class="form-textarea" name="objectInfo" placeholder="2-к квартира у метро, одобрена ипотека, нужен балкон...">${escapeHtml(c.objectInfo)}</textarea>
+        </div>
+        ${
+          !existing
+            ? `<div class="form-group">
+                <label class="form-label">Первая заметка (необязательно)</label>
+                <input class="form-input" name="firstNote" placeholder="О чём договорились..." />
+              </div>`
+            : ''
+        }
+        <button type="submit" class="btn btn-primary btn-full mt-8">
+          ${existing ? 'Сохранить изменения' : 'Добавить в прозвоны'}
+        </button>
+      </form>
+    `,
+      (root) => {
+        root.querySelector('#call-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const payload = {
+            name: String(fd.get('name') || '').trim(),
+            phone: String(fd.get('phone') || '').trim(),
+            telegram: String(fd.get('telegram') || '').trim().replace(/^@/, ''),
+            segment: String(fd.get('segment')),
+            role: String(fd.get('role')),
+            status: String(fd.get('status')),
+            budget: String(fd.get('budget') || '').trim(),
+            objectInfo: String(fd.get('objectInfo') || '').trim(),
+            nextCallDate: String(fd.get('nextCallDate') || ''),
+            nextCallTime: String(fd.get('nextCallTime') || ''),
+          };
+          if (!payload.name) return;
+
+          window.App.mutate((st) => {
+            if (existing) {
+              const target = st.calls.find((x) => x.id === existing.id);
+              if (target) Object.assign(target, payload);
+            } else {
+              const firstNote = String(fd.get('firstNote') || '').trim();
+              st.calls.unshift({
+                id: window.AppData.uid('call'),
+                ...payload,
+                notes: firstNote
+                  ? [{ id: window.AppData.uid('n'), date: window.AppData.todayISO(0), text: firstNote, outcome: 'Контакт' }]
+                  : [],
+                createdAt: Date.now(),
+              });
+            }
+          });
+          window.TG.haptic('success');
+          window.App.closeModal();
+          window.App.toast(existing ? 'Контакт обновлён' : 'Контакт добавлен', 'success');
+        });
+      }
+    );
+  };
+
+  const openLogOutcomeModal = (callId) => {
+    const st = window.App.getState();
+    const c = st.calls.find((x) => x.id === callId);
+    if (!c) return;
+    const { todayISO, escapeHtml } = window.AppData;
+
+    window.App.openModal(
+      `Итог звонка: ${c.name}`,
+      `
+      <form id="log-outcome-form">
+        <div class="form-group">
+          <label class="form-label">Результат разговора</label>
+          <div class="chip-grid" id="outcome-chips">
+            <button type="button" class="chip selected" data-out="active">Дозвонился (в работе)</button>
+            <button type="button" class="chip" data-out="showing">Назначен показ</button>
+            <button type="button" class="chip" data-out="noanswer">Недозвон</button>
+            <button type="button" class="chip" data-out="deposit">Задаток / Аванс</button>
+            <button type="button" class="chip" data-out="deal">Сделка закрыта!</button>
+            <button type="button" class="chip" data-out="paused">Пауза / Отказ</button>
+          </div>
+          <input type="hidden" name="outcome" value="active" />
+        </div>
+
+        <div class="form-group hidden" id="commission-group">
+          <label class="form-label">Заработанная комиссия (₽) — пойдёт в статистику</label>
+          <input class="form-input tabular" type="number" name="commission" placeholder="Например: 150000" min="0" step="1000" />
+        </div>
+
+        <div class="form-group" id="next-date-group">
+          <label class="form-label">Следующий прозвон</label>
+          <div class="chip-grid mb-8" id="quick-dates">
+            <button type="button" class="chip" data-shift="1">Завтра</button>
+            <button type="button" class="chip selected" data-shift="3">+3 дня</button>
+            <button type="button" class="chip" data-shift="7">+Неделя</button>
+            <button type="button" class="chip" data-shift="14">+2 недели</button>
+          </div>
+          <div class="form-row">
+            <input class="form-input tabular" type="date" name="nextDate" value="${todayISO(3)}" />
+            <input class="form-input tabular" type="time" name="nextTime" value="${escapeHtml(c.nextCallTime || '11:00')}" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Комментарий по итогам</label>
+          <textarea class="form-textarea" name="note" placeholder="Что обсудили, возражения, следующие шаги..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Сохранить и записать в статистику</button>
+      </form>
+    `,
+      (root) => {
+        const outInput = root.querySelector('input[name="outcome"]');
+        const commGroup = root.querySelector('#commission-group');
+        const nextDateGroup = root.querySelector('#next-date-group');
+        const dateInput = root.querySelector('input[name="nextDate"]');
+
+        root.querySelectorAll('#outcome-chips .chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.TG.haptic('selection');
+            root.querySelectorAll('#outcome-chips .chip').forEach((b) => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            const val = btn.dataset.out;
+            outInput.value = val;
+            commGroup.classList.toggle('hidden', val !== 'deal');
+            nextDateGroup.classList.toggle('hidden', val === 'deal' || val === 'paused');
+            if (val === 'noanswer') dateInput.value = todayISO(1);
+          });
+        });
+
+        root.querySelectorAll('#quick-dates .chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.TG.haptic('selection');
+            root.querySelectorAll('#quick-dates .chip').forEach((b) => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            dateInput.value = todayISO(Number(btn.dataset.shift));
+          });
+        });
+
+        root.querySelector('#log-outcome-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const out = String(fd.get('outcome'));
+          const noteText = String(fd.get('note') || '').trim();
+          const nextDate = String(fd.get('nextDate') || '');
+          const nextTime = String(fd.get('nextTime') || '');
+          const commission = Number(fd.get('commission') || 0);
+
+          const outcomeLabels = {
+            active: 'Дозвонился',
+            showing: 'Назначен показ',
+            noanswer: 'Недозвон',
+            deposit: 'Задаток / Аванс',
+            deal: 'Сделка закрыта',
+            paused: 'Пауза / Отказ',
+          };
+
+          window.App.mutate((state) => {
+            const target = state.calls.find((x) => x.id === callId);
+            if (!target) return;
+            if (out !== 'noanswer') target.status = out;
+            if (out !== 'deal' && out !== 'paused') {
+              target.nextCallDate = nextDate;
+              target.nextCallTime = nextTime;
+            }
+            target.notes = target.notes || [];
+            target.notes.unshift({
+              id: window.AppData.uid('n'),
+              date: todayISO(0),
+              outcome: outcomeLabels[out] || 'Звонок',
+              text: noteText || outcomeLabels[out],
+            });
+
+            // Auto-log to Statistics!
+            state.activities.unshift({
+              id: window.AppData.uid('act'),
+              type: 'call',
+              segment: target.segment,
+              date: todayISO(0),
+              title: `Звонок: ${target.name} (${outcomeLabels[out]})`,
+              count: 1,
+              amount: 0,
+            });
+
+            if (out === 'showing') {
+              state.activities.unshift({
+                id: window.AppData.uid('act'),
+                type: 'showing',
+                segment: target.segment,
+                date: todayISO(0),
+                title: `Показ: ${target.name}`,
+                count: 1,
+                amount: 0,
+              });
+            }
+            if (out === 'deal') {
+              state.activities.unshift({
+                id: window.AppData.uid('act'),
+                type: 'deal',
+                segment: target.segment,
+                date: todayISO(0),
+                title: `Сделка: ${target.name}`,
+                count: 1,
+                amount: commission,
+              });
+            }
+          });
+
+          window.TG.haptic('success');
+          window.App.closeModal();
+          window.App.toast(out === 'deal' ? 'Поздравляем со сделкой! Добавлено в статистику' : 'Итог сохранён', 'success');
+        });
+      }
+    );
+  };
+
+  const openDetailModal = (callId) => {
+    const c = window.App.getState().calls.find((x) => x.id === callId);
+    if (!c) return;
+    const { escapeHtml, formatShortDate, getSegment, getRole, getStatus } = window.AppData;
+    const seg = getSegment(c.segment);
+    const role = getRole(c.role);
+    const st = getStatus(c.status);
+    const digits = cleanPhone(c.phone).replace(/^\+/, '');
+    const waDigits = digits.startsWith('8') && digits.length === 11 ? '7' + digits.slice(1) : digits;
+
+    window.App.openModal(
+      c.name,
+      `
+      <div class="call-meta-row mb-12">
+        <span class="badge" style="color:${seg.color};background:${seg.color}20">${escapeHtml(seg.label)}</span>
+        <span class="badge">${escapeHtml(role.label)}</span>
+        <span class="badge" style="color:${st.color}">${escapeHtml(st.label)}</span>
+      </div>
+
+      ${c.budget ? `<div class="call-budget tabular mb-8" style="font-size:18px">${escapeHtml(c.budget)}</div>` : ''}
+      ${c.objectInfo ? `<div class="info-box mb-12">${escapeHtml(c.objectInfo)}</div>` : ''}
+
+      <div class="card card-compact mb-12">
+        <div class="flex-between">
+          <div>
+            <div class="text-xs">Следующий прозвон</div>
+            <div class="tabular" style="font-weight:700;margin-top:2px">
+              ${escapeHtml(formatShortDate(c.nextCallDate))} ${c.nextCallTime ? 'в ' + escapeHtml(c.nextCallTime) : ''}
+            </div>
+          </div>
+          <button class="btn btn-sm btn-secondary" id="det-ics">${window.Icons.calendar(14)} В календарь</button>
+        </div>
+      </div>
+
+      <div class="flex-row mb-12" style="flex-wrap:wrap">
+        ${
+          c.phone
+            ? `<a class="btn btn-emerald btn-sm" style="flex:1" href="tel:${escapeHtml(cleanPhone(c.phone))}">${window.Icons.phoneCall(15)} Позвонить</a>`
+            : ''
+        }
+        ${
+          waDigits.length >= 10
+            ? `<button class="btn btn-secondary btn-sm" style="flex:1" id="det-wa">${window.Icons.message(15)} WhatsApp</button>`
+            : ''
+        }
+        ${
+          c.telegram
+            ? `<button class="btn btn-secondary btn-sm" style="flex:1" id="det-tg">${window.Icons.send(15)} Telegram</button>`
+            : ''
+        }
+      </div>
+
+      <div class="flex-row mb-16">
+        <button class="btn btn-primary btn-sm" style="flex:1" id="det-log">${window.Icons.check(15)} Отметить звонок</button>
+        <button class="btn btn-secondary btn-sm" id="det-edit">${window.Icons.edit(15)} Изменить</button>
+        <button class="btn btn-danger btn-sm" id="det-del">${window.Icons.trash(15)}</button>
+      </div>
+
+      <div class="form-label">История касаний (${(c.notes || []).length})</div>
+      ${
+        (c.notes || []).length
+          ? c.notes
+              .map(
+                (n) => `
+              <div class="note-item">
+                <div class="note-meta">
+                  <span style="font-weight:650;color:var(--accent)">${escapeHtml(n.outcome || 'Заметка')}</span>
+                  <span class="tabular">${escapeHtml(formatShortDate(n.date))}</span>
+                </div>
+                <div class="note-text">${escapeHtml(n.text)}</div>
+              </div>
+            `
+              )
+              .join('')
+          : '<div class="text-muted">Заметок пока нет</div>'
+      }
+    `,
+      (root) => {
+        const icsBtn = root.querySelector('#det-ics');
+        if (icsBtn) icsBtn.addEventListener('click', () => downloadICS(c));
+        const waBtn = root.querySelector('#det-wa');
+        if (waBtn) waBtn.addEventListener('click', () => window.TG.openExternal(`https://wa.me/${waDigits}`));
+        const tgBtn = root.querySelector('#det-tg');
+        if (tgBtn) tgBtn.addEventListener('click', () => window.TG.openExternal(`https://t.me/${c.telegram}`));
+        root.querySelector('#det-log').addEventListener('click', () => openLogOutcomeModal(c.id));
+        root.querySelector('#det-edit').addEventListener('click', () => openContactForm(c));
+        root.querySelector('#det-del').addEventListener('click', () => {
+          if (!confirm(`Удалить контакт «${c.name}»?`)) return;
+          window.App.mutate((state) => {
+            state.calls = state.calls.filter((x) => x.id !== c.id);
+          });
+          window.TG.haptic('warning');
+          window.App.closeModal();
+          window.App.toast('Контакт удалён');
+        });
+      }
+    );
+  };
+
+  const bind = (container) => {
+    const addBtn = container.querySelector('#btn-add-call');
+    if (addBtn) addBtn.addEventListener('click', () => openContactForm(null));
+
+    const emptyAdd = container.querySelector('#btn-empty-add-call');
+    if (emptyAdd) emptyAdd.addEventListener('click', () => openContactForm(null));
+
+    const showAll = container.querySelector('#btn-show-all-calls');
+    if (showAll) {
+      showAll.addEventListener('click', () => {
+        filterMode = 'all';
+        window.App.render();
+      });
+    }
+
+    container.querySelectorAll('[data-call-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.TG.haptic('selection');
+        filterMode = btn.dataset.callFilter;
+        window.App.render();
+      });
+    });
+
+    container.querySelectorAll('[data-call-seg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.TG.haptic('selection');
+        segmentFilter = btn.dataset.callSeg;
+        window.App.render();
+      });
+    });
+
+    const search = container.querySelector('#calls-search-input');
+    if (search) {
+      search.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        window.App.render();
+        const fresh = document.querySelector('#calls-search-input');
+        if (fresh) {
+          fresh.focus();
+          fresh.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-stop-prop]').forEach((el) => {
+      el.addEventListener('click', (e) => e.stopPropagation());
+    });
+
+    container.querySelectorAll('[data-open-call]').forEach((card) => {
+      card.addEventListener('click', () => {
+        window.TG.haptic('light');
+        openDetailModal(card.dataset.openCall);
+      });
+    });
+
+    container.querySelectorAll('[data-log-call]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.TG.haptic('light');
+        openLogOutcomeModal(btn.dataset.logCall);
+      });
+    });
+
+    container.querySelectorAll('[data-shift-call]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.shiftCall;
+        window.App.mutate((st) => {
+          const item = st.calls.find((x) => x.id === id);
+          if (!item) return;
+          const today = window.AppData.todayISO(0);
+          const base =
+            item.nextCallDate && item.nextCallDate > today
+              ? new Date(item.nextCallDate + 'T12:00:00')
+              : new Date();
+          base.setDate(base.getDate() + 1);
+          const y = base.getFullYear();
+          const m = String(base.getMonth() + 1).padStart(2, '0');
+          const d = String(base.getDate()).padStart(2, '0');
+          item.nextCallDate = `${y}-${m}-${d}`;
+        });
+        window.TG.haptic('success');
+        window.App.toast('Перенесено на +1 день', 'success');
+      });
+    });
+
+    container.querySelectorAll('[data-ics-call]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = window.App.getState().calls.find((x) => x.id === btn.dataset.icsCall);
+        if (c) downloadICS(c);
+      });
+    });
+  };
+
+  return { render, bind, countUrgent };
+})();

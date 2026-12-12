@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0B0F19" id="meta-theme-color" />
+    <title>Риелтор Pro — Telegram Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="top-bar">
+        <div class="brand-wrap">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+              <path d="M9.5 21v-6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">Риелтор Pro</div>
+            <div class="brand-sub" id="header-greeting">Личный кабинет</div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-theme-toggle" title="Сменить тему" aria-label="Сменить тему"></button>
+          <button class="icon-btn" id="btn-settings" title="Настройки" aria-label="Настройки"></button>
+        </div>
+      </header>
+
+      <div id="demo-banner-slot"></div>
+
+      <main id="screen-root" class="screen-root" role="main"></main>
+
+      <nav class="bottom-nav" aria-label="Основная навигация">
+        <button class="nav-item active" data-tab="calls">
+          <span class="nav-ico-wrap">
+            <span class="nav-ico" id="nav-ico-calls"></span>
+            <span class="nav-badge hidden" id="calls-badge">0</span>
+          </span>
+          <span class="nav-label">Прозвоны</span>
+        </button>
+        <button class="nav-item" data-tab="ads">
+          <span class="nav-ico-wrap">
+            <span class="nav-ico" id="nav-ico-ads"></span>
+          </span>
+          <span class="nav-label">Объявления</span>
+        </button>
+        <button class="nav-item" data-tab="checklists">
+          <span class="nav-ico-wrap">
+            <span class="nav-ico" id="nav-ico-checklists"></span>
+          </span>
+          <span class="nav-label">Документы</span>
+        </button>
+        <button class="nav-item" data-tab="stats">
+          <span class="nav-ico-wrap">
+            <span class="nav-ico" id="nav-ico-stats"></span>
+          </span>
+          <span class="nav-label">Статистика</span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="modal-root" class="modal-backdrop hidden" aria-hidden="true"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <script defer src="./js/icons.js"></script>
+    <script defer src="./js/telegram.js"></script>
+    <script defer src="./js/storage.js"></script>
+    <script defer src="./js/data.js"></script>
+    <script defer src="./js/calls.js"></script>
+    <script defer src="./js/ads.js"></script>
+    <script defer src="./js/checklists.js"></script>
+    <script defer src="./js/stats.js"></script>
+    <script defer src="./js/settings.js"></script>
+    <script defer src="./js/app.js"></script>
+  </body>
+</html>
