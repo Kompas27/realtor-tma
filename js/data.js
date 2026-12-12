@@ -23,13 +23,78 @@ window.AppData = (() => {
     { id: 'paused', label: 'Пауза / Отказ', color: '#64748B' },
   ];
 
-  const OPENROUTER_MODELS = [
-    { id: 'openrouter/free', label: 'Автовыбор бесплатной модели (рекомендуется)' },
-    { id: 'qwen/qwen3-next-80b-a3b-instruct:free', label: 'Qwen 3 80B Free (отличный русский)' },
-    { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B Free' },
-    { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B Free' },
-    { id: 'deepseek/deepseek-r1-0528:free', label: 'DeepSeek R1 Free' },
+  const AI_PROVIDERS = [
+    {
+      id: 'pollinations',
+      label: 'Pollinations AI (работает в РФ без VPN)',
+      baseUrl: 'https://gen.pollinations.ai/v1/chat/completions',
+      defaultModel: 'openai',
+      keyHint: 'sk_... или pk_...',
+      docsUrl: 'https://enter.pollinations.ai',
+      steps:
+        '1. Откройте <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> (работает без VPN).<br/>2. Войдите через ваш <strong>GitHub</strong> (карта не нужна).<br/>3. Создайте ключ в разделе API Keys и вставьте ниже.',
+      models: [
+        { id: 'openai', label: 'OpenAI (универсальная, отличный русский)' },
+        { id: 'mistral', label: 'Mistral (быстрая, естественный текст)' },
+        { id: 'deepseek', label: 'DeepSeek (умная, детальная)' },
+      ],
+    },
+    {
+      id: 'groq',
+      label: 'Groq (бесплатно, нужен VPN)',
+      baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
+      defaultModel: 'llama-3.3-70b-versatile',
+      keyHint: 'gsk_...',
+      docsUrl: 'https://console.groq.com/keys',
+      steps:
+        '1. Откройте <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (с VPN).<br/>2. Войдите через GitHub или Google.<br/>3. Нажмите Create API Key и вставьте ключ ниже.',
+      models: [
+        { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B (бесплатно, быстро)' },
+        { id: 'qwen/qwen3-32b', label: 'Qwen 3 32B (отличный русский)' },
+      ],
+    },
+    {
+      id: 'gemini',
+      label: 'Google Gemini (бесплатно, нужен VPN)',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+      defaultModel: 'gemini-2.5-flash',
+      keyHint: 'AIza...',
+      docsUrl: 'https://aistudio.google.com/apikey',
+      steps:
+        '1. Откройте <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (с VPN).<br/>2. Нажмите Create API Key.<br/>3. Вставьте ключ ниже.',
+      models: [
+        { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (бесплатно)' },
+        { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+      ],
+    },
+    {
+      id: 'openrouter',
+      label: 'OpenRouter (нужен VPN)',
+      baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+      defaultModel: 'openrouter/free',
+      keyHint: 'sk-or-v1-...',
+      docsUrl: 'https://openrouter.ai/keys',
+      steps:
+        '1. Откройте <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.<br/>2. Создайте бесплатный ключ и вставьте ниже.',
+      models: [
+        { id: 'openrouter/free', label: 'Автовыбор бесплатной модели' },
+        { id: 'qwen/qwen3-next-80b-a3b-instruct:free', label: 'Qwen 3 80B Free' },
+        { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B Free' },
+      ],
+    },
+    {
+      id: 'custom',
+      label: 'Свой OpenAI-совместимый API',
+      baseUrl: '',
+      defaultModel: 'gpt-4o-mini',
+      keyHint: 'sk-...',
+      docsUrl: '',
+      steps: 'Подходит для любого совместимого сервиса (ProxyAPI, VseGPT, Bothub и др. — работают в РФ без VPN). Укажите URL, модель и ключ.',
+      models: [],
+    },
   ];
+
+  const getAiProvider = (id) => AI_PROVIDERS.find((p) => p.id === id) || AI_PROVIDERS[0];
 
   const CHECKLIST_TEMPLATES = [
     {
@@ -155,9 +220,10 @@ window.AppData = (() => {
     settings: {
       theme: 'auto', // auto | dark | light
       monthlyGoal: 350000,
+      aiProvider: 'pollinations',
       aiApiKey: '',
-      aiModel: 'openrouter/free',
-      aiBaseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+      aiModel: 'openai',
+      aiBaseUrl: 'https://gen.pollinations.ai/v1/chat/completions',
     },
     calls: [
       {
@@ -290,7 +356,8 @@ window.AppData = (() => {
     SEGMENTS,
     ROLES,
     CALL_STATUSES,
-    OPENROUTER_MODELS,
+    AI_PROVIDERS,
+    getAiProvider,
     CHECKLIST_TEMPLATES,
     todayISO,
     uid,

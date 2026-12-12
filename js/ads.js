@@ -242,16 +242,27 @@ window.AdsScreen = (() => {
       .filter(Boolean)
       .join('\n');
 
-    const res = await fetch(settings.aiBaseUrl || 'https://openrouter.ai/api/v1/chat/completions', {
+    const prov = window.AppData.getAiProvider(settings.aiProvider || 'pollinations');
+    const endpoint =
+      prov.id === 'custom'
+        ? settings.aiBaseUrl
+        : prov.baseUrl || settings.aiBaseUrl || 'https://gen.pollinations.ai/v1/chat/completions';
+    const model = settings.aiModel || prov.defaultModel || 'openai';
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${settings.aiApiKey.trim()}`,
+    };
+    if (prov.id === 'openrouter') {
+      headers['HTTP-Referer'] = window.location.href;
+      headers['X-Title'] = 'Realtor Pro Telegram Mini App';
+    }
+
+    const res = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${settings.aiApiKey.trim()}`,
-        'HTTP-Referer': window.location.href,
-        'X-Title': 'Realtor Pro Telegram Mini App',
-      },
+      headers,
       body: JSON.stringify({
-        model: settings.aiModel || 'openrouter/free',
+        model,
         messages: [
           {
             role: 'system',
