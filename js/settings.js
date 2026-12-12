@@ -4,6 +4,8 @@ window.SettingsModal = (() => {
     const s = state.settings;
     const { OPENROUTER_MODELS, escapeHtml } = window.AppData;
     const isCloud = window.TG.hasCloudStorage();
+    const stInfo = window.StorageEngine.getStats(state);
+    const kb = (stInfo.bytes / 1024).toFixed(1);
 
     window.App.openModal(
       'Настройки',
@@ -14,7 +16,11 @@ window.SettingsModal = (() => {
             <span style="color:${isCloud ? 'var(--emerald)' : 'var(--accent)'}">${window.Icons.cloud(18)}</span>
             <div>
               <div style="font-size:13.5px;font-weight:700">${isCloud ? 'Telegram CloudStorage активен' : 'Локальное хранилище браузера'}</div>
-              <div class="text-xs">${isCloud ? 'Данные автоматически синхронизируются в облаке ТГ' : 'Внутри Telegram включится облачная синхронизация'}</div>
+              <div class="text-xs tabular">${
+                isCloud
+                  ? `Синхронизация чанками: ${stInfo.chunks} ключ(а) · ${kb} КБ`
+                  : `Объём базы: ${kb} КБ (${stInfo.chunks} чанк(а) для ТГ-облака)`
+              }</div>
             </div>
           </div>
         </div>
