@@ -1,8 +1,8 @@
 window.AccessControl = (() => {
   const ADMIN_ID = '5615067947';
   const ADMIN_USERNAME = 'romankompas';
-  // После развёртывания access-apps-script.gs вставьте сюда URL веб-приложения:
-  const ACCESS_API_URL = '';
+  const ACCESS_API_URL =
+    'https://script.google.com/macros/s/AKfycbzsALssaAGd_9sbdWXc91E4iXshb29yyGLwGY_5yex62lVGnRU2K8DqXq6vsHFPE8qa/exec';
 
   const PUBLIC_PLANS = [
     { id: '30', title: '30 дней', price: '599 ₽', sub: 'Пробный месяц', badge: '' },
