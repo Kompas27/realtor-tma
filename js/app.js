@@ -174,6 +174,14 @@ window.App = (() => {
     document.getElementById('nav-ico-checklists').innerHTML = window.Icons.checkSquare(20);
     document.getElementById('nav-ico-stats').innerHTML = window.Icons.barChart(20);
     document.getElementById('btn-settings').innerHTML = window.Icons.settings(18);
+    const adminBtn = document.getElementById('btn-admin');
+    if (adminBtn) {
+      adminBtn.innerHTML = window.Icons.shieldCheck(18);
+      adminBtn.addEventListener('click', () => {
+        window.TG.haptic('light');
+        window.AccessControl.openAdminPanel();
+      });
+    }
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -197,14 +205,53 @@ window.App = (() => {
     });
   };
 
-  const bootstrap = async () => {
-    mountChrome();
-    applyTheme();
-    window.TG.init(resolveTheme());
+  const enterAppOrPaywall = async () => {
+    const root = document.getElementById('screen-root');
+    const nav = document.querySelector('.bottom-nav');
+    const settingsBtn = document.getElementById('btn-settings');
+    const adminBtn = document.getElementById('btn-admin');
+    const demoSlot = document.getElementById('demo-banner-slot');
+
+    if (root) {
+      root.innerHTML = `<div class="card" style="margin-top:24px"><div class="shimmer" style="height:180px"></div></div>`;
+    }
+
+    const access = await window.AccessControl.checkAccess();
+
+    if (!access.allowed) {
+      if (nav) nav.classList.add('hidden');
+      if (settingsBtn) settingsBtn.classList.add('hidden');
+      if (adminBtn) adminBtn.classList.add('hidden');
+      if (demoSlot) demoSlot.innerHTML = '';
+      if (root) {
+        window.AccessControl.renderPaywall(root, async () => {
+          const again = await window.AccessControl.checkAccess();
+          if (again.allowed) {
+            await enterAppOrPaywall();
+            toast('Доступ подтверждён!', 'success');
+          } else {
+            window.AccessControl.renderPaywall(root, enterAppOrPaywall);
+            toast('Доступ пока не активирован', 'error');
+          }
+        });
+      }
+      return;
+    }
+
+    if (nav) nav.classList.remove('hidden');
+    if (settingsBtn) settingsBtn.classList.remove('hidden');
+    if (adminBtn) adminBtn.classList.toggle('hidden', !access.isAdmin);
 
     state = await window.StorageEngine.load(window.AppData.createDefaultState());
     applyTheme();
     render();
+  };
+
+  const bootstrap = async () => {
+    mountChrome();
+    applyTheme();
+    window.TG.init(resolveTheme());
+    await enterAppOrPaywall();
   };
 
   document.addEventListener('DOMContentLoaded', bootstrap);

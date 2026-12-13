@@ -47,14 +47,20 @@ window.TG = (() => {
   const getUser = () => {
     const wa = getWebApp();
     const u = wa && wa.initDataUnsafe && wa.initDataUnsafe.user;
-    if (u && u.first_name) {
+    if (u && (u.id || u.first_name)) {
       return {
-        name: u.first_name,
-        fullName: [u.first_name, u.last_name].filter(Boolean).join(' '),
+        id: u.id ? String(u.id) : '',
+        name: u.first_name || 'Риелтор',
+        fullName: [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Риелтор',
         username: u.username || '',
       };
     }
-    return { name: 'Риелтор', fullName: 'Риелтор', username: '' };
+    return { id: '', name: 'Риелтор', fullName: 'Риелтор', username: '' };
+  };
+
+  const getInitData = () => {
+    const wa = getWebApp();
+    return wa && wa.initData ? String(wa.initData) : '';
   };
 
   const haptic = (type = 'light') => {
@@ -276,6 +282,7 @@ window.TG = (() => {
     hasCloudStorage,
     getPreferredTheme,
     getUser,
+    getInitData,
     haptic,
     cloudGet,
     cloudGetMany,

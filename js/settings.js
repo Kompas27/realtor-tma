@@ -6,6 +6,8 @@ window.SettingsModal = (() => {
     const isCloud = window.TG.hasCloudStorage();
     const stInfo = window.StorageEngine.getStats(state);
     const kb = (stInfo.bytes / 1024).toFixed(1);
+    const acc = window.AccessControl ? window.AccessControl.getStatus() : null;
+    const accExpiry = acc && window.AccessControl ? window.AccessControl.formatExpiryRu(acc.expiresAt) : '';
     let selectedProvId = s.aiProvider || 'pollinations';
     const activeProv = getAiProvider(selectedProvId);
 
@@ -46,6 +48,22 @@ window.SettingsModal = (() => {
     window.App.openModal(
       'Настройки',
       `
+      ${
+        acc && acc.allowed
+          ? `<div class="card card-compact mb-12">
+              <div class="flex-between">
+                <div class="flex-row">
+                  <span style="color:var(--accent)">${window.Icons.shieldCheck(18)}</span>
+                  <div>
+                    <div style="font-size:13.5px;font-weight:700">${escapeHtml(acc.plan || 'Подписка активна')}</div>
+                    <div class="text-xs tabular">Доступ: ${escapeHtml(accExpiry || 'Активен')}</div>
+                  </div>
+                </div>
+                ${acc.isAdmin ? `<button type="button" class="btn btn-sm btn-secondary" id="cfg-open-admin">Доступы</button>` : ''}
+              </div>
+            </div>`
+          : ''
+      }
       <div class="card card-compact mb-12">
         <div class="flex-between">
           <div class="flex-row">
@@ -115,6 +133,8 @@ window.SettingsModal = (() => {
       </div>
     `,
       (root) => {
+        const openAdm = root.querySelector('#cfg-open-admin');
+        if (openAdm) openAdm.addEventListener('click', () => window.AccessControl.openAdminPanel());
         const provSelect = root.querySelector('#cfg-ai-provider');
         const provBody = root.querySelector('#cfg-prov-body');
 
