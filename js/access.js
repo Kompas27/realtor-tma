@@ -348,6 +348,7 @@ window.AccessControl = (() => {
           <div class="form-group">
             <label class="form-label">Срок доступа</label>
             <div class="chip-grid" id="adm-dur-chips">
+              <button type="button" class="chip" data-dur="7">7 дн · Тест</button>
               <button type="button" class="chip selected" data-dur="30">30 дн · 599 ₽</button>
               <button type="button" class="chip" data-dur="90">90 дн · 1 499 ₽</button>
               <button type="button" class="chip" data-dur="365">Год · 4 500 ₽</button>
