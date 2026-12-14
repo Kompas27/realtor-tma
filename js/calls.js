@@ -1,6 +1,33 @@
 window.CallsScreen = (() => {
-  let filterMode = 'focus'; // focus | overdue | upcoming | all
+  let filterMode = 'focus'; // focus | egrn | overdue | upcoming | all
   let searchQuery = '';
+
+  const addHoursFromNow = (hours) => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() + Math.round(hours * 60));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return { date: `${y}-${m}-${day}`, time: `${hh}:${mm}` };
+  };
+
+  const formatPhoneSmart = (raw) => {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (!d) return '';
+    // Если начали вводить с 9 (например 918...) — автоматически подставляем 8 в начало
+    if (d.startsWith('9')) d = '8' + d;
+    else if (d.startsWith('7') && d.length >= 2) d = '8' + d.slice(1);
+    d = d.slice(0, 11);
+
+    let out = d[0];
+    if (d.length > 1) out += ' ' + d.slice(1, 4);
+    if (d.length > 4) out += ' ' + d.slice(4, 7);
+    if (d.length > 7) out += '-' + d.slice(7, 9);
+    if (d.length > 9) out += '-' + d.slice(9, 11);
+    return out;
+  };
 
   const getUrgency = (c) => {
     if (c.status === 'deal') return 'deal';
@@ -75,11 +102,13 @@ window.CallsScreen = (() => {
 
     const overdueCount = calls.filter((c) => getUrgency(c) === 'overdue').length;
     const focusCount = countUrgent(calls);
+    const egrnCount = calls.filter((c) => c.status === 'egrn').length;
     const upcomingCount = calls.filter((c) => getUrgency(c) === 'upcoming').length;
 
     let filtered = calls.filter((c) => {
       const u = getUrgency(c);
       if (filterMode === 'focus' && u !== 'overdue' && u !== 'today') return false;
+      if (filterMode === 'egrn' && c.status !== 'egrn') return false;
       if (filterMode === 'overdue' && u !== 'overdue') return false;
       if (filterMode === 'upcoming' && u !== 'upcoming') return false;
       if (searchQuery.trim()) {
@@ -188,6 +217,9 @@ window.CallsScreen = (() => {
         <button class="pill ${filterMode === 'focus' ? 'active' : ''} ${overdueCount > 0 ? 'urgent' : ''}" data-call-filter="focus">
           Сегодня <span class="pill-count tabular">${focusCount}</span>
         </button>
+        <button class="pill ${filterMode === 'egrn' ? 'active' : ''}" data-call-filter="egrn" ${egrnCount > 0 && filterMode !== 'egrn' ? 'style="border-color:rgba(6,182,212,0.45);color:#06B6D4"' : ''}>
+          ЕГРН <span class="pill-count tabular">${egrnCount}</span>
+        </button>
         <button class="pill ${filterMode === 'overdue' ? 'active' : ''} ${overdueCount > 0 ? 'urgent' : ''}" data-call-filter="overdue">
           Просрочено <span class="pill-count tabular">${overdueCount}</span>
         </button>
@@ -219,7 +251,7 @@ window.CallsScreen = (() => {
     const c = existing || {
       name: '',
       phone: '',
-      role: 'buyer',
+      role: 'seller', // 90% холодных звонков — продавцы
       segment: 'secondary',
       status: 'new',
       budget: '',
@@ -227,7 +259,7 @@ window.CallsScreen = (() => {
       nextCallDate: todayISO(0),
       nextCallTime: '',
     };
-    const hasExtra = Boolean(existing && (c.budget || c.nextCallTime || c.status !== 'new'));
+    const hasExtra = Boolean(existing && (c.budget || c.role !== 'seller' || (c.status !== 'new' && c.status !== 'egrn')));
 
     window.App.openModal(
       existing ? 'Редактировать контакт' : 'Новый контакт',
@@ -238,56 +270,60 @@ window.CallsScreen = (() => {
           <input class="form-input" name="name" required placeholder="Например: Сергей" value="${escapeHtml(c.name)}" />
         </div>
         <div class="form-group">
-          <label class="form-label">Телефон</label>
-          <input class="form-input tabular" name="phone" type="tel" placeholder="+7 999 000-00-00" value="${escapeHtml(c.phone)}" />
+          <label class="form-label">Телефон (можно с 918... — 8 подставится сама)</label>
+          <input class="form-input tabular" id="cf-phone" name="phone" type="tel" inputmode="tel" placeholder="8 918 000-00-00" value="${escapeHtml(c.phone)}" />
         </div>
         <div class="form-group">
           <label class="form-label">Когда позвонить</label>
           <div class="chip-grid mb-8" id="form-quick-dates">
-            <button type="button" class="chip ${c.nextCallDate === todayISO(0) ? 'selected' : ''}" data-qshift="0">Сегодня</button>
-            <button type="button" class="chip ${c.nextCallDate === todayISO(1) ? 'selected' : ''}" data-qshift="1">Завтра</button>
-            <button type="button" class="chip ${c.nextCallDate === todayISO(3) ? 'selected' : ''}" data-qshift="3">+3 дня</button>
-            <button type="button" class="chip ${c.nextCallDate === todayISO(7) ? 'selected' : ''}" data-qshift="7">+Неделя</button>
+            <button type="button" class="chip ${c.status === 'egrn' ? 'selected' : ''}" data-qegrn="1" style="border-color:rgba(6,182,212,0.45)">ЕГРН (+1 ч)</button>
+            <button type="button" class="chip" data-qegrn="2" style="border-color:rgba(6,182,212,0.45)">ЕГРН (+2 ч)</button>
+            <button type="button" class="chip ${c.status !== 'egrn' && c.nextCallDate === todayISO(0) ? 'selected' : ''}" data-qshift="0">Сегодня</button>
+            <button type="button" class="chip ${c.status !== 'egrn' && c.nextCallDate === todayISO(1) ? 'selected' : ''}" data-qshift="1">Завтра</button>
+            <button type="button" class="chip ${c.status !== 'egrn' && c.nextCallDate === todayISO(3) ? 'selected' : ''}" data-qshift="3">+3 дня</button>
+            <button type="button" class="chip ${c.status !== 'egrn' && c.nextCallDate === todayISO(7) ? 'selected' : ''}" data-qshift="7">+Неделя</button>
           </div>
-          <input class="form-input tabular" name="nextCallDate" type="date" value="${escapeHtml(c.nextCallDate)}" />
+          <div id="egrn-hint" class="info-box mb-8 ${c.status === 'egrn' ? '' : 'hidden'}" style="padding:8px 11px;border-color:rgba(6,182,212,0.4);color:#06B6D4">
+            Отмечено «Жду ЕГРН» — перезвон запланирован на <strong class="tabular" id="egrn-time-lbl">${escapeHtml(c.nextCallTime || '')}</strong>
+          </div>
+          <div class="form-row">
+            <input class="form-input tabular" name="nextCallDate" type="date" value="${escapeHtml(c.nextCallDate)}" />
+            <input class="form-input tabular" name="nextCallTime" type="time" value="${escapeHtml(c.nextCallTime || '')}" />
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Объект / заметка</label>
-          <textarea class="form-textarea" name="objectInfo" style="min-height:68px" placeholder="2-к в центре, бюджет 11 млн...">${escapeHtml(c.objectInfo)}</textarea>
+          <textarea class="form-textarea" name="objectInfo" style="min-height:68px" placeholder="12,5 на руки, ул. Красная, ждём ЕГРН...">${escapeHtml(c.objectInfo)}</textarea>
         </div>
 
         <details class="extra-details mb-12" ${hasExtra ? 'open' : ''}>
-          <summary class="extra-summary">Дополнительно (сегмент, роль, бюджет, время)</summary>
+          <summary class="extra-summary">Дополнительно (продавец, сегмент, бюджет)</summary>
           <div class="mt-12">
             <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Сегмент</label>
-                <select class="form-select" name="segment">
-                  ${SEGMENTS.map((s) => `<option value="${s.id}" ${c.segment === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-                </select>
-              </div>
               <div class="form-group">
                 <label class="form-label">Роль</label>
                 <select class="form-select" name="role">
                   ${ROLES.map((r) => `<option value="${r.id}" ${c.role === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
                 </select>
               </div>
+              <div class="form-group">
+                <label class="form-label">Сегмент</label>
+                <select class="form-select" name="segment">
+                  ${SEGMENTS.map((s) => `<option value="${s.id}" ${c.segment === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
             </div>
             <div class="form-row">
-              <div class="form-group">
+              <div class="form-group" style="margin-bottom:0">
                 <label class="form-label">Статус</label>
-                <select class="form-select" name="status">
+                <select class="form-select" name="status" id="cf-status">
                   ${CALL_STATUSES.map((s) => `<option value="${s.id}" ${c.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
                 </select>
               </div>
-              <div class="form-group">
-                <label class="form-label">Бюджет / Цена</label>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">Цена / Бюджет</label>
                 <input class="form-input tabular" name="budget" placeholder="12 000 000 ₽" value="${escapeHtml(c.budget)}" />
               </div>
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label class="form-label">Время звонка (необязательно)</label>
-              <input class="form-input tabular" name="nextCallTime" type="time" value="${escapeHtml(c.nextCallTime || '')}" />
             </div>
           </div>
         </details>
@@ -299,12 +335,49 @@ window.CallsScreen = (() => {
     `,
       (root) => {
         const dateInp = root.querySelector('input[name="nextCallDate"]');
-        root.querySelectorAll('#form-quick-dates .chip').forEach((btn) => {
+        const timeInp = root.querySelector('input[name="nextCallTime"]');
+        const statusSel = root.querySelector('#cf-status');
+        const egrnHint = root.querySelector('#egrn-hint');
+        const egrnLbl = root.querySelector('#egrn-time-lbl');
+        const phoneInp = root.querySelector('#cf-phone');
+
+        if (phoneInp) {
+          phoneInp.addEventListener('input', () => {
+            const raw = phoneInp.value;
+            const formatted = formatPhoneSmart(raw);
+            if (formatted !== raw) {
+              phoneInp.value = formatted;
+            }
+          });
+        }
+
+        const clearChips = () => {
+          root.querySelectorAll('#form-quick-dates .chip').forEach((b) => b.classList.remove('selected'));
+        };
+
+        root.querySelectorAll('#form-quick-dates [data-qegrn]').forEach((btn) => {
           btn.addEventListener('click', () => {
             window.TG.haptic('selection');
-            root.querySelectorAll('#form-quick-dates .chip').forEach((b) => b.classList.remove('selected'));
+            clearChips();
+            btn.classList.add('selected');
+            const hrs = Number(btn.dataset.qegrn || 2);
+            const target = addHoursFromNow(hrs);
+            dateInp.value = target.date;
+            timeInp.value = target.time;
+            if (statusSel) statusSel.value = 'egrn';
+            if (egrnLbl) egrnLbl.textContent = target.time;
+            if (egrnHint) egrnHint.classList.remove('hidden');
+          });
+        });
+
+        root.querySelectorAll('#form-quick-dates [data-qshift]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.TG.haptic('selection');
+            clearChips();
             btn.classList.add('selected');
             dateInp.value = todayISO(Number(btn.dataset.qshift));
+            if (statusSel && statusSel.value === 'egrn') statusSel.value = 'new';
+            if (egrnHint) egrnHint.classList.add('hidden');
           });
         });
 
@@ -313,9 +386,9 @@ window.CallsScreen = (() => {
           const fd = new FormData(e.target);
           const payload = {
             name: String(fd.get('name') || '').trim(),
-            phone: String(fd.get('phone') || '').trim(),
+            phone: formatPhoneSmart(String(fd.get('phone') || '').trim()),
             segment: String(fd.get('segment') || 'secondary'),
-            role: String(fd.get('role') || 'buyer'),
+            role: String(fd.get('role') || 'seller'),
             status: String(fd.get('status') || 'new'),
             budget: String(fd.get('budget') || '').trim(),
             objectInfo: String(fd.get('objectInfo') || '').trim(),
@@ -339,7 +412,14 @@ window.CallsScreen = (() => {
           });
           window.TG.haptic('success');
           window.App.closeModal();
-          window.App.toast(existing ? 'Контакт обновлён' : 'Контакт добавлен', 'success');
+          window.App.toast(
+            payload.status === 'egrn'
+              ? `Сохранено: Жду ЕГРН (${payload.nextCallTime || 'сегодня'})`
+              : existing
+              ? 'Контакт обновлён'
+              : 'Контакт добавлен',
+            'success'
+          );
         });
       }
     );
@@ -358,6 +438,7 @@ window.CallsScreen = (() => {
         <div class="form-group">
           <label class="form-label">Результат разговора</label>
           <div class="chip-grid" id="outcome-chips">
+            <button type="button" class="chip" data-out="egrn" style="border-color:rgba(6,182,212,0.45)">Жду ЕГРН (+2 ч)</button>
             <button type="button" class="chip selected" data-out="active">Дозвонился (в работе)</button>
             <button type="button" class="chip" data-out="showing">Назначен показ</button>
             <button type="button" class="chip" data-out="noanswer">Недозвон</button>
@@ -400,6 +481,7 @@ window.CallsScreen = (() => {
         const commGroup = root.querySelector('#commission-group');
         const nextDateGroup = root.querySelector('#next-date-group');
         const dateInput = root.querySelector('input[name="nextDate"]');
+        const timeInput = root.querySelector('input[name="nextTime"]');
 
         root.querySelectorAll('#outcome-chips .chip').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -411,6 +493,11 @@ window.CallsScreen = (() => {
             commGroup.classList.toggle('hidden', val !== 'deal');
             nextDateGroup.classList.toggle('hidden', val === 'deal' || val === 'paused');
             if (val === 'noanswer') dateInput.value = todayISO(1);
+            if (val === 'egrn') {
+              const t = addHoursFromNow(2);
+              dateInput.value = t.date;
+              if (timeInput) timeInput.value = t.time;
+            }
           });
         });
 
@@ -433,6 +520,7 @@ window.CallsScreen = (() => {
           const commission = Number(fd.get('commission') || 0);
 
           const outcomeLabels = {
+            egrn: 'Жду ЕГРН',
             active: 'Дозвонился',
             showing: 'Назначен показ',
             noanswer: 'Недозвон',

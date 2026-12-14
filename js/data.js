@@ -8,14 +8,15 @@ window.AppData = (() => {
   ];
 
   const ROLES = [
+    { id: 'seller', label: 'Продавец' },
     { id: 'buyer', label: 'Покупатель' },
-    { id: 'seller', label: 'Собственник' },
-    { id: 'tenant', label: 'Арендатор' },
     { id: 'landlord', label: 'Арендодатель' },
+    { id: 'tenant', label: 'Арендатор' },
   ];
 
   const CALL_STATUSES = [
     { id: 'new', label: 'Новый контакт', color: '#3B82F6' },
+    { id: 'egrn', label: 'Жду ЕГРН', color: '#06B6D4' },
     { id: 'active', label: 'В работе', color: '#6366F1' },
     { id: 'showing', label: 'Показ', color: '#F59E0B' },
     { id: 'deposit', label: 'Задаток / Аванс', color: '#8B5CF6' },

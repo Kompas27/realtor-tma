@@ -66,6 +66,10 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -101,6 +105,7 @@ button {
 
 /* App Shell */
 .app-shell {
+  width: 100%;
   max-width: 540px;
   margin: 0 auto;
   min-height: 100vh;
@@ -108,6 +113,7 @@ button {
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow-x: clip;
   padding-top: var(--safe-top);
   padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 18px);
 }
@@ -668,13 +674,18 @@ button {
 .form-input,
 .form-select,
 .form-textarea {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 11px 13px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--input-bg);
   font-size: 16px;
   outline: none;
+  -webkit-appearance: none;
+  appearance: none;
   transition: border-color 0.15s ease;
 }
 
@@ -692,14 +703,22 @@ button {
 
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+}
+
+.form-row > * {
+  min-width: 0;
 }
 
 .form-row-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+.form-row-3 > * {
+  min-width: 0;
 }
 
 /* Feature Toggle Chips */
@@ -1123,6 +1142,8 @@ button {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overflow: hidden;
+  touch-action: none;
   animation: fadeOnly 0.16s ease-out;
 }
 
@@ -1176,8 +1197,12 @@ button {
 }
 
 .modal-body {
+  width: 100%;
   padding: 16px 18px calc(22px + var(--safe-bottom));
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
