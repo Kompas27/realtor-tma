@@ -17,6 +17,7 @@ window.AppData = (() => {
   const CALL_STATUSES = [
     { id: 'new', label: 'Новый контакт', color: '#3B82F6' },
     { id: 'egrn', label: 'Жду ЕГРН', color: '#06B6D4' },
+    { id: 'followup', label: 'Дожим', color: '#F97316' },
     { id: 'active', label: 'В работе', color: '#6366F1' },
     { id: 'showing', label: 'Показ', color: '#F59E0B' },
     { id: 'deposit', label: 'Задаток / Аванс', color: '#8B5CF6' },

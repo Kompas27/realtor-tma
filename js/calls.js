@@ -103,12 +103,14 @@ window.CallsScreen = (() => {
     const overdueCount = calls.filter((c) => getUrgency(c) === 'overdue').length;
     const focusCount = countUrgent(calls);
     const egrnCount = calls.filter((c) => c.status === 'egrn').length;
+    const followupCount = calls.filter((c) => c.status === 'followup').length;
     const upcomingCount = calls.filter((c) => getUrgency(c) === 'upcoming').length;
 
     let filtered = calls.filter((c) => {
       const u = getUrgency(c);
       if (filterMode === 'focus' && u !== 'overdue' && u !== 'today') return false;
       if (filterMode === 'egrn' && c.status !== 'egrn') return false;
+      if (filterMode === 'followup' && c.status !== 'followup') return false;
       if (filterMode === 'overdue' && u !== 'overdue') return false;
       if (filterMode === 'upcoming' && u !== 'upcoming') return false;
       if (searchQuery.trim()) {
@@ -219,6 +221,9 @@ window.CallsScreen = (() => {
         </button>
         <button class="pill ${filterMode === 'egrn' ? 'active' : ''}" data-call-filter="egrn" ${egrnCount > 0 && filterMode !== 'egrn' ? 'style="border-color:rgba(6,182,212,0.45);color:#06B6D4"' : ''}>
           ЕГРН <span class="pill-count tabular">${egrnCount}</span>
+        </button>
+        <button class="pill ${filterMode === 'followup' ? 'active' : ''}" data-call-filter="followup" ${followupCount > 0 && filterMode !== 'followup' ? 'style="border-color:rgba(249,115,22,0.45);color:#F97316"' : ''}>
+          Дожим <span class="pill-count tabular">${followupCount}</span>
         </button>
         <button class="pill ${filterMode === 'overdue' ? 'active' : ''} ${overdueCount > 0 ? 'urgent' : ''}" data-call-filter="overdue">
           Просрочено <span class="pill-count tabular">${overdueCount}</span>
@@ -439,14 +444,27 @@ window.CallsScreen = (() => {
           <label class="form-label">Результат разговора</label>
           <div class="chip-grid" id="outcome-chips">
             <button type="button" class="chip" data-out="egrn" style="border-color:rgba(6,182,212,0.45)">Жду ЕГРН (+2 ч)</button>
+            <button type="button" class="chip" data-out="followup" style="border-color:rgba(249,115,22,0.5)">Дожим (+7 дн)</button>
             <button type="button" class="chip selected" data-out="active">Дозвонился (в работе)</button>
             <button type="button" class="chip" data-out="showing">Назначен показ</button>
             <button type="button" class="chip" data-out="noanswer">Недозвон</button>
             <button type="button" class="chip" data-out="deposit">Задаток / Аванс</button>
             <button type="button" class="chip" data-out="deal">Сделка закрыта!</button>
-            <button type="button" class="chip" data-out="paused">Пауза / Отказ</button>
+            <button type="button" class="chip" data-out="paused">Отказ (закрыть)</button>
           </div>
           <input type="hidden" name="outcome" value="active" />
+        </div>
+
+        <div class="form-group hidden" id="objections-group">
+          <label class="form-label" style="color:#F97316">Быстрые возражения (добавятся в комментарий)</label>
+          <div class="chip-grid" id="objection-chips">
+            <button type="button" class="chip" data-obj="Договор не хочет">Договор не хочет</button>
+            <button type="button" class="chip" data-obj="Покупателя приведи">Покупателя приведи</button>
+            <button type="button" class="chip" data-obj="Сам продаёт">Сам продаёт</button>
+            <button type="button" class="chip" data-obj="Комиссию не хочет">Комиссию не хочет</button>
+            <button type="button" class="chip" data-obj="Подумает / не сейчас">Подумает / не сейчас</button>
+            <button type="button" class="chip" data-obj="Завышена цена">Завышена цена</button>
+          </div>
         </div>
 
         <div class="form-group hidden" id="commission-group">
@@ -479,9 +497,17 @@ window.CallsScreen = (() => {
       (root) => {
         const outInput = root.querySelector('input[name="outcome"]');
         const commGroup = root.querySelector('#commission-group');
+        const objGroup = root.querySelector('#objections-group');
         const nextDateGroup = root.querySelector('#next-date-group');
         const dateInput = root.querySelector('input[name="nextDate"]');
         const timeInput = root.querySelector('input[name="nextTime"]');
+        const noteArea = root.querySelector('textarea[name="note"]');
+
+        const selectQuickDateChip = (shiftVal) => {
+          root.querySelectorAll('#quick-dates .chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.shift === String(shiftVal));
+          });
+        };
 
         root.querySelectorAll('#outcome-chips .chip').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -491,13 +517,39 @@ window.CallsScreen = (() => {
             const val = btn.dataset.out;
             outInput.value = val;
             commGroup.classList.toggle('hidden', val !== 'deal');
+            if (objGroup) objGroup.classList.toggle('hidden', val !== 'followup');
             nextDateGroup.classList.toggle('hidden', val === 'deal' || val === 'paused');
-            if (val === 'noanswer') dateInput.value = todayISO(1);
+            if (val === 'noanswer') {
+              dateInput.value = todayISO(1);
+              selectQuickDateChip(1);
+            }
+            if (val === 'followup') {
+              dateInput.value = todayISO(7);
+              selectQuickDateChip(7);
+            }
             if (val === 'egrn') {
               const t = addHoursFromNow(2);
               dateInput.value = t.date;
               if (timeInput) timeInput.value = t.time;
+              selectQuickDateChip(-1);
             }
+          });
+        });
+
+        root.querySelectorAll('#objection-chips .chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.TG.haptic('selection');
+            btn.classList.toggle('selected');
+            const phrase = btn.dataset.obj;
+            const current = (noteArea.value || '').trim();
+            const parts = current ? current.split(/,\s*/).filter(Boolean) : [];
+            if (btn.classList.contains('selected')) {
+              if (!parts.includes(phrase)) parts.push(phrase);
+            } else {
+              const idx = parts.indexOf(phrase);
+              if (idx !== -1) parts.splice(idx, 1);
+            }
+            noteArea.value = parts.join(', ');
           });
         });
 
@@ -521,12 +573,13 @@ window.CallsScreen = (() => {
 
           const outcomeLabels = {
             egrn: 'Жду ЕГРН',
+            followup: 'Дожим (+7 дн)',
             active: 'Дозвонился',
             showing: 'Назначен показ',
             noanswer: 'Недозвон',
             deposit: 'Задаток / Аванс',
             deal: 'Сделка закрыта',
-            paused: 'Пауза / Отказ',
+            paused: 'Отказ / Пауза',
           };
 
           window.App.mutate((state) => {
